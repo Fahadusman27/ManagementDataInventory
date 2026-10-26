@@ -12,7 +12,7 @@ import {
   Lock,
 } from "lucide-react";
 
-// Pages that are active; semua halaman aktif dan dapat diakses (maintenance dilepas untuk role PPIC)
+// Pages that are active untuk role PPIC. Finishing Material, General Material, dan Spareparts ditutup (maintenance).
 const ACTIVE_PAGES = new Set([
   "dashboard",
   "fg-roll",
@@ -20,9 +20,6 @@ const ACTIVE_PAGES = new Set([
   "raw-material",
   "chemical",
   "fuel",
-  "finishing-material",
-  "general-material",
-  "spareparts",
 ]);
 
 const NAV_ITEMS = [
@@ -198,10 +195,15 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                       </span>
                     )}
 
-                    {/* Lock icon — tampil di kanan saat expanded, overlay saat collapsed */}
+                    {/* Lock icon & Maintenance text — tampil di kanan saat expanded, overlay saat collapsed */}
                     {isMaintenance && (
-                      <span className={`flex-shrink-0 ${isExpanded ? "ml-auto" : "absolute bottom-0.5 right-0.5"}`}>
-                        <Lock size={10} strokeWidth={2.5} className="text-amber-400 dark:text-amber-300" />
+                      <span className={`flex-shrink-0 flex items-center gap-1.5 ${isExpanded ? "ml-auto" : "absolute bottom-0.5 right-0.5"}`}>
+                        {isExpanded && (
+                          <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 leading-none">
+                            Maintenance
+                          </span>
+                        )}
+                        <Lock size={isExpanded ? 11 : 9} strokeWidth={2.5} className="text-amber-500 dark:text-amber-400" />
                       </span>
                     )}
                   </button>
@@ -215,11 +217,11 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                         transition-all duration-200 ease-out
                         scale-95 group-hover/maint:scale-100
                         left-full top-1/2 -translate-y-1/2 ml-2
-                        bg-amber-50 dark:bg-amber-900/90 border border-amber-200 dark:border-amber-700
+                        bg-amber-50 dark:bg-amber-950/95 border border-amber-200 dark:border-amber-800
                         text-amber-800 dark:text-amber-100
                         rounded-xl shadow-xl shadow-amber-500/10
                         px-3 py-2.5
-                        min-w-[160px] max-w-[200px]
+                        min-w-[170px] max-w-[210px]
                         flex items-start gap-2
                       `}
                     >
@@ -227,14 +229,14 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                       <div
                         className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-0 h-0
                         border-t-[6px] border-t-transparent
-                        border-r-[6px] border-r-amber-200 dark:border-r-amber-700
+                        border-r-[6px] border-r-amber-200 dark:border-r-amber-800
                         border-b-[6px] border-b-transparent"
                       />
-                      <Lock size={13} strokeWidth={2.5} className="mt-0.5 flex-shrink-0 text-amber-500 dark:text-amber-300" />
+                      <Lock size={13} strokeWidth={2.5} className="mt-0.5 flex-shrink-0 text-amber-500 dark:text-amber-400" />
                       <div>
                         <p className="text-[11px] font-bold leading-tight">Under Maintenance</p>
-                        <p className="text-[10px] mt-0.5 leading-snug opacity-80">
-                          Halaman ini sedang dalam pemeliharaan.
+                        <p className="text-[10px] mt-0.5 leading-snug opacity-90 text-amber-700 dark:text-amber-300">
+                          Halaman sedang maintenance untuk role PPIC.
                         </p>
                       </div>
                     </div>

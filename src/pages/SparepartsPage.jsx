@@ -1,6 +1,21 @@
+import React from "react";
 import StockBarangPage from "./StockBarangPage";
+import { useAuth } from "../context/AuthContext";
+import MaintenanceState from "../components/MaintenanceState";
 
 export default function SparepartsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
+  if (!isAdmin) {
+    return (
+      <MaintenanceState
+        title="Spareparts"
+        description="Halaman Spareparts sedang dalam pemeliharaan (maintenance) untuk role PPIC. Akses sementara ditutup."
+      />
+    );
+  }
+
   return (
     <StockBarangPage
       title="Spare Part"
