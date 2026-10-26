@@ -738,6 +738,10 @@ export default function StockBarangPage({
         let ss = 0;
         if (tipe === "B" || tipe === "K") {
           if (r.flagSafetyStock === 1) ss = qty(r.safetyStock);
+        } else if (tipe === "R" || tipe === "P") {
+          if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+            ss = qty(r.safetyStock);
+          }
         } else {
           ss = qty(r.safetyStock);
         }
@@ -824,6 +828,10 @@ export default function StockBarangPage({
       let ss = 0;
       if (tipe === "B" || tipe === "K") {
         if (r.flagSafetyStock === 1) ss = qty(r.safetyStock);
+      } else if (tipe === "R" || tipe === "P") {
+        if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+          ss = qty(r.safetyStock);
+        }
       } else {
         ss = qty(r.safetyStock);
       }
@@ -889,12 +897,16 @@ export default function StockBarangPage({
     const src = drillGroup || drillItem ? scopedData : filteredData;
     return src
       .map((r) => {
-        const safety =
-          tipe === "B" || tipe === "K"
-            ? r.flagSafetyStock === 1
-              ? qty(r.safetyStock)
-              : 0
-            : qty(r.safetyStock);
+        let safety = 0;
+        if (tipe === "B" || tipe === "K") {
+          if (r.flagSafetyStock === 1) safety = qty(r.safetyStock);
+        } else if (tipe === "R" || tipe === "P") {
+          if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+            safety = qty(r.safetyStock);
+          }
+        } else {
+          safety = qty(r.safetyStock);
+        }
         return {
           itemId: r.itemId,
           nama: r.nama,
@@ -1036,13 +1048,42 @@ export default function StockBarangPage({
     }));
   }, [isChemical, chemicalExpiryByGroup, CHEMICAL_EXPIRY_CONFIG]);
 
-  // Items below safety stock (Fuel / Finishing / dll)
+  // Items below safety stock (Fuel / Finishing / Chemical / RM)
   const belowSafetyItems = useMemo(() => {
     if (!hasSafetyStock) return [];
-    return drillItems
+    const src = drillGroup || drillItem ? scopedData : filteredData;
+    return src
+      .map((r) => {
+        let ss = 0;
+        if (tipe === "B" || tipe === "K") {
+          if (r.flagSafetyStock === 1) ss = qty(r.safetyStock);
+        } else if (tipe === "R" || tipe === "P") {
+          // Fuel / Finishing: pakai safety jika flag aktif ATAU nilai safety > 0
+          if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+            ss = qty(r.safetyStock);
+          }
+        } else {
+          ss = qty(r.safetyStock);
+        }
+        const end = qty(r.endQty);
+        return {
+          itemId: r.itemId,
+          nama: r.nama,
+          group: r.group,
+          lokasi: r.lokasi,
+          sat: r.sat,
+          beginQty: qty(r.beginQty),
+          endQty: end,
+          endVal: valMultiplier(r.endRp),
+          safetyQty: ss,
+          gap: end - ss,
+          expiredStatus: r.expiredStatus,
+          tglExpired: r.tglExpired,
+        };
+      })
       .filter((r) => r.safetyQty > 0 && r.gap < -0.01)
       .sort((a, b) => a.gap - b.gap);
-  }, [hasSafetyStock, drillItems]);
+  }, [hasSafetyStock, filteredData, scopedData, drillGroup, drillItem, qty, valMultiplier, tipe]);
 
   // Ranking by inventory value (IDR) — list penuh agar bisa diklik (filter pakai scoped di chart lain)
   const endStockByValue = useMemo(() => {
@@ -1553,49 +1594,6 @@ export default function StockBarangPage({
             onChange={setSelectedGroup}
             groupKey="group"
           />
-          {/* Unsafe & Aging unit: untuk Raw Material dipindah ke kartu End vs Safety / Aging */}
-          {hasSafetyStock && !isRawMaterial && (
-            <button
-              type="button"
-              onClick={() => setFilterUnsafeOnly((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-bold transition cursor-pointer shadow-xs ${filterUnsafeOnly
-                ? "border-red-400 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400"
-                : "border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              title="Filter item di bawah safety stock"
-            >
-              Unsafe
-              {summary.unsafeCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] tabular-nums">
-                  {summary.unsafeCount}
-                </span>
-              )}
-            </button>
-          )}
-          {tipe !== "K" && agingCategoryConfig && !isRawMaterial && (
-            <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] shadow-xs">
-              <button
-                type="button"
-                onClick={() => setAgingUnit("ton")}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${agingUnit === "ton"
-                  ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                  : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                  }`}
-              >
-                Ton
-              </button>
-              <button
-                type="button"
-                onClick={() => setAgingUnit("juta")}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${agingUnit === "juta"
-                  ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                  : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                  }`}
-              >
-                Juta
-              </button>
-            </div>
-          )}
           <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-[#94A3B8] font-semibold tabular-nums sm:hidden">
             {filteredData.length} baris
           </span>
@@ -1779,26 +1777,27 @@ export default function StockBarangPage({
             valueFirst={false}
             caption={`${warehouseUtil.endTon.toLocaleString("id-ID", { maximumFractionDigits: 1 })} / ${warehouseUtil.capacity.toLocaleString("id-ID")} Ton`}
           />
-        ) : isChemical ? (
+        ) : isChemical || isFuel ? (
           <SummaryCard
             title="Below Safety"
-            qty={summary.unsafeCount || 0}
+            qty={belowSafetyItems.length || summary.unsafeCount || 0}
             val={null}
             qtyLabel="Item"
             valLabel={valLabel}
-            color={(summary.unsafeCount || 0) > 0 ? "rose" : "blue"}
+            color={(belowSafetyItems.length || summary.unsafeCount || 0) > 0 ? "rose" : "blue"}
             valueFirst={false}
-            caption={`${summary.unsafeCount || 0} item di bawah safety`}
+            caption={`${belowSafetyItems.length || summary.unsafeCount || 0} item di bawah safety`}
           />
         ) : hasSafetyStock ? (
           <SummaryCard
-            title="End vs Safety"
-            qty={summary.endQty - summary.safetyStockQty}
-            val={summary.endVal}
-            qtyLabel={qtyLabel}
+            title="Below Safety"
+            qty={belowSafetyItems.length || summary.unsafeCount || 0}
+            val={null}
+            qtyLabel="Item"
             valLabel={valLabel}
-            color={(summary.endQty - summary.safetyStockQty) < -0.01 ? "rose" : "blue"}
+            color={(belowSafetyItems.length || summary.unsafeCount || 0) > 0 ? "rose" : "blue"}
             valueFirst={false}
+            caption={`${belowSafetyItems.length || summary.unsafeCount || 0} item`}
           />
         ) : isGeneral || isSpareparts ? (
           <SummaryCard
@@ -1994,14 +1993,11 @@ export default function StockBarangPage({
                   byGroup={agingByGroup}
                   config={agingCategoryConfig}
                   qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
-                  overAgedValue={
-                    agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
-                  }
+                  overAgedValue={0}
                   filterHint={drillGroup}
-                  agingUnit={agingUnit}
-                  onAgingUnitChange={setAgingUnit}
                   selectedGroup={drillGroup}
                   onSelectGroup={(g) => setDrillGroup((prev) => (prev === g ? null : g))}
+                  title="Aging Stock"
                 />
               </div>
             </div>
@@ -2145,11 +2141,123 @@ export default function StockBarangPage({
             />
           )}
         </div>
+      ) : isFuel ? (
+        <div className="space-y-1.5 w-full">
+          <div className="flex items-center gap-1 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-100/80 dark:bg-slate-800/80 text-[11px] font-medium">
+              <button type="button" onClick={() => setRmViewTab("charts")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "charts" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <BarChart2 size={11} /><span>Grafik</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("table")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "table" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Table2 size={11} /><span>Tabel</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("all")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "all" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Eye size={11} /><span>Semua</span>
+              </button>
+            </div>
+          </div>
+
+          {drillGroup && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button type="button" onClick={() => setDrillGroup(null)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer">
+                Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
+              </button>
+            </div>
+          )}
+
+          {(rmViewTab === "charts" || rmViewTab === "all") && (
+            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""}`}>
+              {/* KIRI: End Stock by Inventory Value + Items Below Safety */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[220px] lg:min-h-[240px]">
+                  <DistributionChart
+                    data={endStockByValue.map((r) => ({
+                      name: r.label,
+                      value: r.value,
+                    }))}
+                    title="End Stock by Inventory Value"
+                    subtitle={`Proporsi nilai (${valLabel})`}
+                    unit={valLabel}
+                    slotId="chart-inv-value"
+                    mergeOthers={true}
+                    maxItems={8}
+                    height={170}
+                  />
+                </div>
+                <div className="min-w-0 min-h-[220px] lg:min-h-[260px]">
+                  <BelowSafetyPanel
+                    rows={belowSafetyItems}
+                    qtyLabel={qtyLabel}
+                    title={`Items Below Safety · ${belowSafetyItems.length} item`}
+                  />
+                </div>
+              </div>
+
+              {/* KANAN: Aging Stock (seperti Raw Material) — by group dihapus */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+                  <DistributionChart
+                    data={agingSummaryScoped
+                      .filter((s) => s.value > 0)
+                      .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
+                    title={drillItem ? `Komposisi Aging · ${drillItem}` : "Komposisi Aging Stock"}
+                    subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
+                    unit={agingUnit === "juta" ? valLabel : qtyLabel}
+                    slotId="chart-aging"
+                    mergeOthers={false}
+                    height={150}
+                    actions={
+                      <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                        <button type="button" onClick={() => setAgingUnit("ton")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>Ton</button>
+                        <button type="button" onClick={() => setAgingUnit("juta")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>Juta</button>
+                      </div>
+                    }
+                  />
+                </div>
+                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+                  <AgingByGroupPanel
+                    summary={agingSummaryScoped}
+                    byGroup={agingByGroup}
+                    config={agingCategoryConfig}
+                    qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
+                    overAgedValue={0}
+                    filterHint={null}
+                    title="Aging Stock"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(rmViewTab === "table" || rmViewTab === "all") && (
+            <DataTable
+              data={scopedData}
+              title={`Detail Inventaris: ${title}`}
+              subtitle={
+                loading
+                  ? "Memuat data dari database..."
+                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                      drillGroup ? ` · filter: ${drillGroup}` : ""
+                    }`
+              }
+              searchKeys={searchKeys}
+              columns={tableColumns}
+              paginate={true}
+              defaultPageSize={25}
+            />
+          )}
+        </div>
       ) : (
       <ChartGrid
         stacked={
           /* CHART / TABEL atas-kiri */
-          isFuel || isFinishing || isGeneral || isSpareparts ? (
+          isFinishing || isGeneral || isSpareparts ? (
             /* Value categories: ranking IDR — klik bar → filter chart/tabel lain */
             <RankingChart
               data={endStockByValue}
@@ -2232,7 +2340,7 @@ export default function StockBarangPage({
                 compact
               />
             </div>
-          ) : isFuel || isFinishing || isGeneral || isSpareparts ? (
+          ) : isFinishing || isGeneral || isSpareparts ? (
             <DistributionChart
               data={pieByGroupScoped}
               title="Komposisi by Group"
@@ -2295,7 +2403,7 @@ export default function StockBarangPage({
               actions={compositionUnitToggle}
               mergeOthers={true}
             />
-          ) : isFuel || isFinishing || isGeneral ? (
+          ) : isFinishing || isGeneral ? (
             <BelowSafetyPanel
               rows={belowSafetyItems}
               qtyLabel={qtyLabel}
@@ -2323,16 +2431,6 @@ export default function StockBarangPage({
               rows={belowSafetyItems}
               qtyLabel={qtyLabel}
               title={`Below Safety · ${belowSafetyItems.length} item`}
-            />
-          ) : isFuel ? (
-            <DistributionChart
-              data={pieByGroupScoped}
-              title="End Stock by Group"
-              subtitle={`Proporsi nilai (${valLabel})`}
-              unit={valLabel}
-              slotId="chart-location"
-              mergeOthers={true}
-              height={110}
             />
           ) : isFinishing || isGeneral ? (
             <SafetyStockDetailTable rows={drillItems} qtyLabel={qtyLabel} />
@@ -2406,64 +2504,69 @@ function SummaryCard({ title, qty, val, qtyLabel, valLabel, color, emptyIfZero, 
     slate: "text-slate-400 dark:text-slate-500",
   };
 
-  const primary = valueFirst && val !== null && val !== undefined ? val : qty;
-  const primaryLabel = valueFirst && val !== null && val !== undefined ? valLabel : qtyLabel;
   const primaryIsVal = valueFirst && val !== null && val !== undefined;
-  const secondary =
-    valueFirst && val !== null && val !== undefined
-      ? qty
-      : val !== null && val !== undefined
-        ? val
-        : null;
-  const secondaryLabel = valueFirst ? qtyLabel : valLabel;
-  const secondaryPrefix = valueFirst ? "" : "Rp ";
+  const primary = primaryIsVal ? val : qty;
+  // Label: nilai → "Juta" saja (Rp sudah di prefix); qty → unit
+  const primaryLabel = primaryIsVal
+    ? (valLabel === "Juta" ? "Juta" : "")
+    : qtyLabel;
+  const secondary = primaryIsVal
+    ? qty
+    : val !== null && val !== undefined
+      ? val
+      : null;
+  const secondaryIsVal = !primaryIsVal && val !== null && val !== undefined;
 
   const isEmpty = emptyIfZero && (!primary || primary === 0);
   const absPrimary = Math.abs(Number(primary) || 0);
+  const fmt = (n) => {
+    const a = Math.abs(Number(n) || 0);
+    return Number(n).toLocaleString("id-ID", {
+      maximumFractionDigits: a >= 100 ? 0 : 2,
+      minimumFractionDigits: 0,
+    });
+  };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-2 sm:p-2.5 shadow-xs overflow-hidden transition-all">
+    <div className="rounded-2xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] p-2.5 sm:p-3 shadow-xs overflow-hidden transition-all">
       <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8] leading-tight">
         {title}
       </div>
       <div
-        className={`mt-1 font-extrabold tabular-nums ${colorMap[color] || colorMap.blue} leading-tight break-all ${absPrimary >= 1_000_000
-          ? "text-xs sm:text-sm"
-          : absPrimary >= 100_000
-            ? "text-sm"
-            : "text-sm sm:text-base"
-          }`}
+        className={`mt-1.5 font-extrabold tabular-nums ${colorMap[color] || colorMap.blue} leading-none ${
+          absPrimary >= 1_000_000_000
+            ? "text-[11px] sm:text-xs"
+            : absPrimary >= 1_000_000
+              ? "text-xs sm:text-sm"
+              : "text-sm sm:text-base"
+        }`}
       >
         {isEmpty ? (
           <span className="text-slate-400 dark:text-slate-500 font-semibold text-sm">–</span>
         ) : (
-          <>
-            {primaryIsVal && (
-              <span className="text-[10px] font-bold text-slate-400 dark:text-[#64748B] mr-0.5">Rp</span>
+          <span className="inline-flex items-baseline gap-0.5 flex-wrap">
+            {primaryIsVal && valLabel !== "Juta" && (
+              <span className="text-[10px] font-bold text-slate-400 dark:text-[#64748B]">Rp</span>
             )}
-            {typeof primary === "number"
-              ? primary.toLocaleString("id-ID", {
-                maximumFractionDigits: absPrimary >= 100 ? 0 : 2,
-                minimumFractionDigits: 0,
-              })
-              : primary}
-            <span className="text-xs font-normal text-slate-400 dark:text-[#94A3B8] ml-1">
-              {primaryLabel}
-            </span>
-          </>
+            <span>{typeof primary === "number" ? fmt(primary) : primary}</span>
+            {primaryLabel ? (
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-[#94A3B8] ml-0.5">
+                {primaryLabel}
+              </span>
+            ) : null}
+          </span>
         )}
       </div>
 
       {!isEmpty && secondary !== null && secondary !== undefined && (
-        <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-0.5 tabular-nums">
-          {secondaryPrefix}
-          {typeof secondary === "number"
-            ? secondary.toLocaleString("id-ID", {
-              maximumFractionDigits: Math.abs(secondary) >= 100 ? 0 : 2,
-              minimumFractionDigits: 0,
-            })
-            : secondary}{" "}
-          <span className="text-[9px] font-semibold">{secondaryLabel}</span>
+        <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1 tabular-nums">
+          {secondaryIsVal && valLabel !== "Juta" && (
+            <span className="text-slate-400 mr-0.5">Rp</span>
+          )}
+          {typeof secondary === "number" ? fmt(secondary) : secondary}
+          <span className="text-[9px] font-semibold ml-1">
+            {secondaryIsVal ? (valLabel === "Juta" ? "Juta" : "") : qtyLabel}
+          </span>
         </div>
       )}
       {caption && (
