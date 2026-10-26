@@ -14,6 +14,9 @@ import { useChartType } from "../context/ChartTypeContext";
 import {
   RefreshCw,
   AlertTriangle,
+  BarChart2,
+  Table2,
+  Eye,
 } from "lucide-react";
 
 function toIsoDate(v) {
@@ -281,6 +284,7 @@ export default function StockBarangPage({
   const [selectedItem] = useState("ALL");
   const [filterOverOneYearOnly, setFilterOverOneYearOnly] = useState(false);
   const [filterUnsafeOnly, setFilterUnsafeOnly] = useState(false);
+  const [rmViewTab, setRmViewTab] = useState("charts"); // Raw Material: charts | table | all
   // Aging unit: "ton" | "juta"
   const [agingUnit, setAgingUnit] = useState("ton");
   // Drill-down grup / item ranking → filter chart + detail
@@ -602,7 +606,10 @@ export default function StockBarangPage({
     [valUnit]
   );
 
-  const qtyLabel = qtyUnit === "ton" ? "Ton" : qtyUnit === "liter" ? "Liter" : "Unit";
+  const qtyLabel =
+    qtyUnit === "ton" ? "Ton" :
+      qtyUnit === "kg" ? "kg" :
+        qtyUnit === "liter" ? "Liter" : "Unit";
   const valLabel = valUnit === "juta" ? "Juta" : "Rupiah";
 
   const fmtQty = (n) =>
@@ -765,8 +772,13 @@ export default function StockBarangPage({
 
     filteredData.forEach((r) => {
       agingCategoryConfig.keys.forEach((k) => {
-        const valUnit = num(r.raw[k]);
-        totals[k] += qty(valUnit);
+        // Tampilan saja: Ton/qty via qty(), Juta via field Rp (tanpa ubah data sumber)
+        if (agingUnit === "juta") {
+          const rpKey = `${k}Rp`;
+          totals[k] += valMultiplier(num(r.raw[rpKey] ?? r.raw[k + "_Rp"] ?? 0));
+        } else {
+          totals[k] += qty(num(r.raw[k]));
+        }
       });
     });
 
@@ -778,7 +790,7 @@ export default function StockBarangPage({
       value: totals[k],
       pct: (totals[k] / grand) * 100,
     }));
-  }, [filteredData, agingCategoryConfig, qty]);
+  }, [filteredData, agingCategoryConfig, qty, valMultiplier, agingUnit]);
 
   // Data terfilter drillGroup / drillItem (klik chart → chart & tabel lain ikut)
   const scopedData = useMemo(() => {
@@ -830,13 +842,15 @@ export default function StockBarangPage({
         agingCategoryConfig.keys.forEach((k) => { map[key][k] = 0; });
       }
       agingCategoryConfig.keys.forEach((k) => {
-        const v = qty(num(r.raw[k]));
+        const v = agingUnit === "juta"
+          ? valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? 0))
+          : qty(num(r.raw[k]));
         map[key][k] += v;
         map[key].total += v;
       });
     });
     return Object.values(map).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
-  }, [scopedData, agingCategoryConfig, isChemical, qty]);
+  }, [scopedData, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit]);
 
   // Aging summary ikut drillGroup
   const agingSummaryScoped = useMemo(() => {
@@ -846,7 +860,11 @@ export default function StockBarangPage({
     agingCategoryConfig.keys.forEach((k) => (totals[k] = 0));
     scopedData.forEach((r) => {
       agingCategoryConfig.keys.forEach((k) => {
-        totals[k] += qty(num(r.raw[k]));
+        if (agingUnit === "juta") {
+          totals[k] += valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? 0));
+        } else {
+          totals[k] += qty(num(r.raw[k]));
+        }
       });
     });
     const grand = Object.values(totals).reduce((s, v) => s + v, 0) || 1;
@@ -857,7 +875,7 @@ export default function StockBarangPage({
       value: totals[k],
       pct: (totals[k] / grand) * 100,
     }));
-  }, [agingSummary, agingCategoryConfig, drillGroup, scopedData, qty]);
+  }, [agingSummary, agingCategoryConfig, drillGroup, scopedData, qty, valMultiplier, agingUnit]);
 
   // End Stock by Items — default SEMUA item; filter jika grup/item diklik
   const drillItems = useMemo(() => {
@@ -889,14 +907,21 @@ export default function StockBarangPage({
   }, [drillGroup, drillItem, scopedData, filteredData, qty, valMultiplier, tipe]);
 
   // Warehouse utilization (Raw Material)
+  // Kapasitas: prioritaskan field dari API (MaxCapacity / Kapasitas / Capacity), fallback konstanta
   const warehouseUtil = useMemo(() => {
     if (!isRawMaterial) return null;
+    let capFromDb = 0;
+    for (const r of filteredData) {
+      const raw = r.raw || {};
+      const c = num(raw.MaxCapacity ?? raw.Kapasitas ?? raw.Capacity ?? raw.MaxKapasitas ?? raw.kapasitas);
+      if (c > capFromDb) capFromDb = c;
+    }
+    const cap = capFromDb > 0 ? capFromDb : WAREHOUSE_CAPACITY_TON;
     const endTon =
       qtyUnit === "ton" ? summary.endQty : summary.endQty / 1000;
-    const cap = WAREHOUSE_CAPACITY_TON;
     const pct = cap > 0 ? (endTon / cap) * 100 : 0;
     return { endTon, capacity: cap, pct };
-  }, [isRawMaterial, summary.endQty, qtyUnit]);
+  }, [isRawMaterial, summary.endQty, qtyUnit, filteredData]);
 
   // Chemical: Expired status buckets
   const chemicalExpiryBuckets = useMemo(() => {
@@ -1450,7 +1475,8 @@ export default function StockBarangPage({
             onChange={setSelectedGroup}
             groupKey="group"
           />
-          {hasSafetyStock && (
+          {/* Unsafe & Aging unit: untuk Raw Material dipindah ke kartu End vs Safety / Aging */}
+          {hasSafetyStock && !isRawMaterial && (
             <button
               type="button"
               onClick={() => setFilterUnsafeOnly((v) => !v)}
@@ -1468,7 +1494,7 @@ export default function StockBarangPage({
               )}
             </button>
           )}
-          {tipe !== "K" && agingCategoryConfig && (
+          {tipe !== "K" && agingCategoryConfig && !isRawMaterial && (
             <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] shadow-xs">
               <button
                 type="button"
@@ -1510,72 +1536,101 @@ export default function StockBarangPage({
             <RefreshCw size={13} className={loading ? "animate-spin text-brand-blue dark:text-brand-blue-dark" : ""} />
           </button>
 
-          {/* Qty Unit Toggle */}
-          <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] sm:text-xs shadow-xs flex-shrink-0">
-            {tipe === "R" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setQtyUnit("unit")}
-                  className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === "unit" || qtyUnit === "liter"
-                    ? "bg-brand-blue text-white font-bold"
-                    : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                    }`}
-                >
-                  Unit
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setQtyUnit(defaultUnit)}
-                  className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === defaultUnit
-                    ? "bg-brand-blue text-white font-bold"
-                    : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                    }`}
-                >
-                  {defaultUnit === "ton" ? "Ton" : "Unit"}
-                </button>
-                {defaultUnit === "ton" && (
+          {/* Qty + Value: kg | Ton | Rupiah | Juta (Raw Material / ton categories) */}
+          {isRawMaterial || defaultUnit === "ton" ? (
+            <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] sm:text-xs shadow-xs flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setQtyUnit("kg")}
+                className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === "kg"
+                  ? "bg-brand-blue text-white font-bold"
+                  : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                  }`}
+              >
+                kg
+              </button>
+              <button
+                type="button"
+                onClick={() => setQtyUnit("ton")}
+                className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === "ton"
+                  ? "bg-brand-blue text-white font-bold"
+                  : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                  }`}
+              >
+                Ton
+              </button>
+              <button
+                type="button"
+                onClick={() => setValUnit("rp")}
+                className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors border-l border-slate-200 dark:border-[#334155] ${valUnit === "rp"
+                  ? "bg-brand-blue text-white font-bold"
+                  : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                  }`}
+              >
+                Rupiah
+              </button>
+              <button
+                type="button"
+                onClick={() => setValUnit("juta")}
+                className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${valUnit === "juta"
+                  ? "bg-brand-blue text-white font-bold"
+                  : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                  }`}
+              >
+                Juta
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] sm:text-xs shadow-xs flex-shrink-0">
+                {tipe === "R" ? (
                   <button
                     type="button"
-                    onClick={() => setQtyUnit("kg")}
-                    className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === "kg"
+                    onClick={() => setQtyUnit("unit")}
+                    className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === "unit" || qtyUnit === "liter"
                       ? "bg-brand-blue text-white font-bold"
                       : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
                       }`}
                   >
-                    Kg
+                    Unit
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setQtyUnit(defaultUnit)}
+                    className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${qtyUnit === defaultUnit
+                      ? "bg-brand-blue text-white font-bold"
+                      : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                      }`}
+                  >
+                    {defaultUnit === "ton" ? "Ton" : "Unit"}
                   </button>
                 )}
-              </>
-            )}
-          </div>
-
-          {/* Value Unit Toggle */}
-          <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] sm:text-xs shadow-xs flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => setValUnit("juta")}
-              className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${valUnit === "juta"
-                ? "bg-brand-blue text-white font-bold"
-                : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                }`}
-            >
-              Juta
-            </button>
-            <button
-              type="button"
-              onClick={() => setValUnit("rp")}
-              className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${valUnit === "rp"
-                ? "bg-brand-blue text-white font-bold"
-                : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
-                }`}
-            >
-              Rupiah
-            </button>
-          </div>
+              </div>
+              <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px] sm:text-xs shadow-xs flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setValUnit("juta")}
+                  className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${valUnit === "juta"
+                    ? "bg-brand-blue text-white font-bold"
+                    : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                    }`}
+                >
+                  Juta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setValUnit("rp")}
+                  className={`px-2 sm:px-2.5 py-1 cursor-pointer font-medium transition-colors ${valUnit === "rp"
+                    ? "bg-brand-blue text-white font-bold"
+                    : "bg-white dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                    }`}
+                >
+                  Rupiah
+                </button>
+              </div>
+            </>
+          )}
 
           <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-semibold hidden sm:inline tabular-nums">
             {filteredData.length} baris
@@ -1658,7 +1713,24 @@ export default function StockBarangPage({
           color="green"
           valueFirst={isFuel || isFinishing || isGeneral || isSpareparts}
         />
-        {hasSafetyStock ? (
+        {isRawMaterial && warehouseUtil ? (
+          <SummaryCard
+            title="Warehouse Util."
+            qty={warehouseUtil.pct}
+            val={null}
+            qtyLabel="%"
+            valLabel=""
+            color={
+              warehouseUtil.pct >= 100
+                ? "rose"
+                : warehouseUtil.pct >= 90
+                  ? "amber"
+                  : "blue"
+            }
+            valueFirst={false}
+            caption={`${warehouseUtil.endTon.toLocaleString("id-ID", { maximumFractionDigits: 1 })} / ${warehouseUtil.capacity.toLocaleString("id-ID")} Ton`}
+          />
+        ) : hasSafetyStock ? (
           <SummaryCard
             title="End vs Safety"
             qty={summary.endQty - summary.safetyStockQty}
@@ -1709,7 +1781,174 @@ export default function StockBarangPage({
         />
       )}
 
-      {/* ── Charts Grid: seimbang 2 chart + 2 tabel per kategori ── */}
+      {/* ── Charts + Tabel (Raw Material layout khusus) ── */}
+      {isRawMaterial ? (
+        <div className="space-y-1.5 w-full">
+          {/* Tab: Grafik / Tabel / Semua */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-100/80 dark:bg-slate-800/80 text-[11px] font-medium">
+              <button
+                type="button"
+                onClick={() => setRmViewTab("charts")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${
+                  rmViewTab === "charts"
+                    ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs"
+                    : "text-slate-600 dark:text-[#94A3B8]"
+                }`}
+              >
+                <BarChart2 size={11} />
+                <span>Grafik</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRmViewTab("table")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${
+                  rmViewTab === "table"
+                    ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs"
+                    : "text-slate-600 dark:text-[#94A3B8]"
+                }`}
+              >
+                <Table2 size={11} />
+                <span>Tabel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRmViewTab("all")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${
+                  rmViewTab === "all"
+                    ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs"
+                    : "text-slate-600 dark:text-[#94A3B8]"
+                }`}
+              >
+                <Eye size={11} />
+                <span>Semua</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Chip filter aktif — klik × untuk reset */}
+          {drillGroup && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setDrillGroup(null)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer"
+                title="Hapus filter grup"
+              >
+                Grup: {drillGroup}
+                <span className="text-[11px] leading-none">×</span>
+              </button>
+            </div>
+          )}
+
+          {/* Grafik: kiri End vs Safety penuh · kanan aging atas+bawah */}
+          {(rmViewTab === "charts" || rmViewTab === "all") && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-stretch">
+              {/* KIRI: default grup · klik grup → daftar item */}
+              <div className="min-w-0 flex flex-col lg:row-span-2 min-h-[380px] lg:min-h-[440px]">
+                {drillGroup ? (
+                  <DrillItemPanel
+                    groupName={drillGroup}
+                    items={drillItems}
+                    qtyLabel={qtyLabel}
+                    onClose={() => setDrillGroup(null)}
+                    showAllDefault={false}
+                    title="Items vs Safety"
+                    tall
+                  />
+                ) : (
+                  <EndVsSafetyTable
+                    rows={endVsSafetyByGroup}
+                    qtyLabel={qtyLabel}
+                    selectedGroup={drillGroup}
+                    onSelectGroup={(g) => setDrillGroup(g)}
+                    filterUnsafe={filterUnsafeOnly}
+                    onToggleUnsafe={() => setFilterUnsafeOnly((v) => !v)}
+                    unsafeCount={summary.unsafeCount || 0}
+                    tall
+                  />
+                )}
+              </div>
+              {/* KANAN ATAS: Komposisi Aging Stock */}
+              <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+                <DistributionChart
+                  data={agingSummaryScoped
+                    .filter((s) => s.value > 0)
+                    .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
+                  title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
+                  subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
+                  unit={agingUnit === "juta" ? valLabel : qtyLabel}
+                  slotId="chart-aging"
+                  mergeOthers={false}
+                  height={160}
+                  actions={
+                    <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setAgingUnit("ton")}
+                        className={`px-1.5 py-0.5 cursor-pointer font-medium ${
+                          agingUnit === "ton"
+                            ? "bg-brand-blue text-white font-semibold"
+                            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                        }`}
+                      >
+                        Ton
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAgingUnit("juta")}
+                        className={`px-1.5 py-0.5 cursor-pointer font-medium ${
+                          agingUnit === "juta"
+                            ? "bg-brand-blue text-white font-semibold"
+                            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                        }`}
+                      >
+                        Juta
+                      </button>
+                    </div>
+                  }
+                />
+              </div>
+              {/* KANAN BAWAH: Aging Stock by Group */}
+              <div className="min-w-0 min-h-[200px] lg:min-h-[220px]">
+                <AgingByGroupPanel
+                  summary={agingSummaryScoped}
+                  byGroup={agingByGroup}
+                  config={agingCategoryConfig}
+                  qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
+                  overAgedValue={
+                    agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
+                  }
+                  filterHint={drillGroup}
+                  agingUnit={agingUnit}
+                  onAgingUnitChange={setAgingUnit}
+                  selectedGroup={drillGroup}
+                  onSelectGroup={(g) => setDrillGroup((prev) => (prev === g ? null : g))}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Tabel detail transaksi (ikuti filter grup) */}
+          {(rmViewTab === "table" || rmViewTab === "all") && (
+            <DataTable
+              data={scopedData}
+              title={`Detail Inventaris: ${title}`}
+              subtitle={
+                loading
+                  ? "Memuat data dari database..."
+                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                      drillGroup ? ` · filter: ${drillGroup}` : ""
+                    }`
+              }
+              searchKeys={searchKeys}
+              columns={tableColumns}
+              paginate={true}
+              defaultPageSize={25}
+            />
+          )}
+        </div>
+      ) : (
       <ChartGrid
         stacked={
           /* CHART / TABEL atas-kiri */
@@ -1735,23 +1974,17 @@ export default function StockBarangPage({
               }}
             />
           ) : isRawMaterial || isChemical ? (
-            /* Raw & Chemical: tabel End vs Safety + util gudang */
-            <div className="flex flex-col gap-1.5 min-h-0 h-full">
-              <EndVsSafetyTable
-                rows={endVsSafetyByGroup}
-                qtyLabel={qtyLabel}
-                selectedGroup={drillGroup}
-                onSelectGroup={(g) => setDrillGroup((prev) => (prev === g ? null : g))}
-                filterUnsafe={filterUnsafeOnly}
-              />
-              {isRawMaterial && warehouseUtil && (
-                <WarehouseUtilBadge
-                  pct={warehouseUtil.pct}
-                  endTon={warehouseUtil.endTon}
-                  capacity={warehouseUtil.capacity}
-                />
-              )}
-            </div>
+            /* Raw & Chemical: End vs Safety (Raw = tinggi penuh) */
+            <EndVsSafetyTable
+              rows={endVsSafetyByGroup}
+              qtyLabel={qtyLabel}
+              selectedGroup={drillGroup}
+              onSelectGroup={(g) => setDrillGroup((prev) => (prev === g ? null : g))}
+              filterUnsafe={filterUnsafeOnly}
+              onToggleUnsafe={isRawMaterial ? () => setFilterUnsafeOnly((v) => !v) : null}
+              unsafeCount={summary.unsafeCount || 0}
+              tall={isRawMaterial}
+            />
           ) : (
             <MovementChart
               data={movementChartData}
@@ -1812,7 +2045,7 @@ export default function StockBarangPage({
               mergeOthers={true}
             />
           ) : (
-            /* Raw Material: pie aging */
+            /* Raw Material: pie aging + filter Ton/Juta */
             <DistributionChart
               data={agingSummaryScoped
                 .filter((s) => s.value > 0)
@@ -1822,6 +2055,30 @@ export default function StockBarangPage({
               unit={agingUnit === "juta" ? valLabel : qtyLabel}
               slotId="chart-aging"
               mergeOthers={false}
+              actions={
+                <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setAgingUnit("ton")}
+                    className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton"
+                      ? "bg-brand-blue text-white font-semibold"
+                      : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                      }`}
+                  >
+                    Ton
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgingUnit("juta")}
+                    className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta"
+                      ? "bg-brand-blue text-white font-semibold"
+                      : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+                      }`}
+                  >
+                    Juta
+                  </button>
+                </div>
+              }
             />
           )
         }
@@ -1842,14 +2099,14 @@ export default function StockBarangPage({
               mergeOthers={true}
             />
           ) : isFuel || isFinishing || isGeneral ? (
-            /* tabel below-safety — seimbang dengan chart di atas */
             <BelowSafetyPanel
               rows={belowSafetyItems}
               qtyLabel={qtyLabel}
               title="Items Below Safety Stock"
             />
+          ) : isRawMaterial ? (
+            null
           ) : (
-            /* Raw + Sparepart: aging hybrid (tabel ringkas + bar warna) */
             <AgingByGroupPanel
               summary={agingSummaryScoped}
               byGroup={agingByGroup}
@@ -1863,7 +2120,7 @@ export default function StockBarangPage({
           )
         }
         bar={
-          /* TABEL detail bawah-kanan per kategori */
+          /* TABEL detail bawah-kanan — Warehouse Capacity dihapus utk Raw Material */
           isChemical ? (
             <BelowSafetyPanel
               rows={belowSafetyItems}
@@ -1893,36 +2150,19 @@ export default function StockBarangPage({
               }
               filterHint={drillGroup}
             />
-          ) : warehouseUtil ? (
-            <ChartCard
-              title="Warehouse Capacity"
-              subtitle={`Max ${warehouseUtil.capacity.toLocaleString("id-ID")} Ton`}
-            >
-              <div className="flex flex-col items-center justify-center gap-2 h-full min-h-[100px] p-2">
-                <div className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${warehouseUtil.pct >= 100
-                  ? "text-red-500"
-                  : warehouseUtil.pct >= 90
-                    ? "text-amber-500"
-                    : "text-brand-blue dark:text-brand-blue-dark"
-                  }`}>
-                  {warehouseUtil.pct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
-                </div>
-                <div className="w-full max-w-[180px] h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all ${warehouseUtil.pct >= 100
-                      ? "bg-red-500"
-                      : warehouseUtil.pct >= 90
-                        ? "bg-amber-500"
-                        : "bg-brand-blue dark:bg-brand-blue-dark"
-                      }`}
-                    style={{ width: `${Math.min(100, warehouseUtil.pct)}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-slate-500 dark:text-[#94A3B8] text-center">
-                  End {warehouseUtil.endTon.toLocaleString("id-ID", { maximumFractionDigits: 1 })} / {warehouseUtil.capacity.toLocaleString("id-ID")} Ton
-                </p>
-              </div>
-            </ChartCard>
+          ) : isRawMaterial ? (
+            <AgingByGroupPanel
+              summary={agingSummaryScoped}
+              byGroup={agingByGroup}
+              config={agingCategoryConfig}
+              qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
+              overAgedValue={
+                agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
+              }
+              filterHint={drillGroup}
+              agingUnit={agingUnit}
+              onAgingUnitChange={setAgingUnit}
+            />
           ) : (
             <AgingByGroupPanel
               summary={agingSummaryScoped}
@@ -1952,12 +2192,13 @@ export default function StockBarangPage({
           />
         }
       />
+      )}
     </PageWrapper>
   );
 }
 
 // ── Summary Card Component ──────────────────────────────────
-function SummaryCard({ title, qty, val, qtyLabel, valLabel, color, emptyIfZero, valueFirst = false }) {
+function SummaryCard({ title, qty, val, qtyLabel, valLabel, color, emptyIfZero, valueFirst = false, caption }) {
   const colorMap = {
     blue: "text-brand-blue dark:text-brand-blue-dark",
     green: "text-brand-green dark:text-brand-green-dark",
@@ -2028,92 +2269,70 @@ function SummaryCard({ title, qty, val, qtyLabel, valLabel, color, emptyIfZero, 
           <span className="text-[9px] font-semibold">{secondaryLabel}</span>
         </div>
       )}
-    </div>
-  );
-}
-
-
-
-// ── Warehouse utilization badge (Raw Material) ──
-function WarehouseUtilBadge({ pct, endTon, capacity }) {
-  const status =
-    pct >= 100 ? "over" : pct >= 90 ? "warn" : pct > 0 ? "ok" : "none";
-  const color =
-    status === "over"
-      ? "text-red-600 dark:text-red-400 border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40"
-      : status === "warn"
-        ? "text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40"
-        : "text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40";
-  return (
-    <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[10px] sm:text-[11px] ${color}`}>
-      <div className="min-w-0">
-        <div className="font-bold uppercase tracking-wide text-[8px] sm:text-[9px] opacity-80">Warehouse Utilization</div>
-        <div className="text-[9px] opacity-70 truncate">
-          Max. Capacity : {capacity.toLocaleString("id-ID")} Ton · End {endTon.toLocaleString("id-ID", { maximumFractionDigits: 1 })} Ton
+      {caption && (
+        <div className="mt-0.5 text-[9px] text-slate-500 dark:text-[#94A3B8] truncate" title={caption}>
+          {caption}
         </div>
-      </div>
-      <div className="text-base sm:text-lg font-extrabold tabular-nums flex-shrink-0">
-        {pct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
-      </div>
+      )}
     </div>
   );
 }
+
+
+
 
 // ── Aging — kiri tabel, kanan stacked bars ──
-function AgingByGroupPanel({ summary = [], byGroup = [], config, qtyLabel, overAgedValue = 0, filterHint }) {
+function AgingByGroupPanel({
+  summary = [],
+  byGroup = [],
+  config,
+  qtyLabel,
+  overAgedValue = 0,
+  filterHint,
+  agingUnit,
+  onAgingUnitChange,
+  selectedGroup,
+  onSelectGroup,
+}) {
   const keys = config?.keys || [];
   const labels = config?.labels || {};
   const colors = config?.colors || {};
 
+  const unitToggle =
+    typeof onAgingUnitChange === "function" ? (
+      <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[9px]">
+        <button
+          type="button"
+          onClick={() => onAgingUnitChange("ton")}
+          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton"
+            ? "bg-brand-blue text-white font-semibold"
+            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+            }`}
+        >
+          Ton
+        </button>
+        <button
+          type="button"
+          onClick={() => onAgingUnitChange("juta")}
+          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta"
+            ? "bg-brand-blue text-white font-semibold"
+            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"
+            }`}
+        >
+          Juta
+        </button>
+      </div>
+    ) : null;
+
   return (
     <ChartCard
       title={filterHint ? `Aging Stock · ${filterHint}` : "Aging Stock"}
-      subtitle={`Aging · End Stock · % · per grup (${qtyLabel})`}
-      actions={
-        overAgedValue > 0 ? (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[8px] sm:text-[9px] font-bold whitespace-nowrap">
-            <AlertTriangle size={10} />
-            &gt;1Th {overAgedValue.toLocaleString("id-ID", { maximumFractionDigits: 0 })}
-          </span>
-        ) : null
-      }
+      subtitle={`Per grup (${qtyLabel})`}
+      actions={unitToggle}
     >
-      {/* Desktop: kiri–kanan · Mobile: atas–bawah */}
-      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,38%)_1fr] gap-1.5 min-h-0 h-full">
-        {/* KIRI: tabel Aging | End Stock | % */}
-        <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-[#334155] min-h-0 flex flex-col">
-          <table className="w-full text-[9px] sm:text-[10px]">
-            <thead>
-              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-[#94A3B8]">
-                <th className="text-left font-bold px-1.5 py-1">Aging</th>
-                <th className="text-right font-bold px-1.5 py-1">End Stock</th>
-                <th className="text-right font-bold px-1.5 py-1 w-9">%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary.map((row) => (
-                <tr key={row.key} className="border-t border-slate-100 dark:border-[#334155]">
-                  <td className="px-1.5 py-1">
-                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-[#E2E8F0]">
-                      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: row.color }} />
-                      <span className="truncate max-w-[72px] sm:max-w-none">{row.label}</span>
-                    </span>
-                  </td>
-                  <td className="px-1.5 py-1 text-right tabular-nums font-bold text-slate-800 dark:text-[#F8FAFC]">
-                    {row.value.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
-                  </td>
-                  <td className="px-1.5 py-1 text-right tabular-nums text-slate-500 dark:text-[#94A3B8]">
-                    {row.pct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* KANAN: stacked bars per grup */}
-        <div className="flex flex-col min-h-0 min-w-0 gap-0.5">
-          <div className="flex flex-wrap gap-x-2 gap-y-0 flex-shrink-0">
+      {/* Hanya bar per grup — ringkasan sudah di Komposisi Aging */}
+      <div className="flex flex-col min-h-0 h-full gap-1">
+          <div className="flex flex-wrap gap-x-2 gap-y-0.5 flex-shrink-0">
             {keys.map((k) => (
               <span key={k} className="inline-flex items-center gap-0.5 text-[8px] text-slate-500 dark:text-[#94A3B8]">
                 <span className="w-1.5 h-1.5 rounded-sm" style={{ background: colors[k] }} />
@@ -2121,21 +2340,35 @@ function AgingByGroupPanel({ summary = [], byGroup = [], config, qtyLabel, overA
               </span>
             ))}
           </div>
-          <div className="flex-1 overflow-y-auto min-h-0 space-y-0.5 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto min-h-0 space-y-1 custom-scrollbar">
             {byGroup.length === 0 ? (
               <p className="text-[9px] text-slate-400 italic text-center py-3">Tidak ada data</p>
             ) : (
               byGroup.map((row) => {
                 const total = row.total || 1;
+                const active = selectedGroup && selectedGroup === row.group;
                 return (
-                  <div key={row.group} className="flex items-center gap-1 min-w-0">
+                  <div
+                    key={row.group}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelectGroup?.(row.group)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onSelectGroup?.(row.group); }}
+                    className={`flex items-center gap-1.5 min-w-0 rounded-md px-0.5 cursor-pointer transition ${
+                      active
+                        ? "bg-brand-blue/15 ring-1 ring-brand-blue/40"
+                        : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    }`}
+                  >
                     <div
-                      className="w-[48px] sm:w-[60px] flex-shrink-0 text-[8px] sm:text-[9px] font-semibold text-slate-700 dark:text-[#E2E8F0] truncate text-right"
+                      className={`w-[56px] sm:w-[72px] flex-shrink-0 text-[9px] sm:text-[10px] font-semibold truncate text-right ${
+                        active ? "text-brand-blue dark:text-brand-blue-dark" : "text-slate-700 dark:text-[#E2E8F0]"
+                      }`}
                       title={row.group}
                     >
                       {row.group}
                     </div>
-                    <div className="flex-1 h-2.5 sm:h-3 rounded-sm overflow-hidden flex bg-slate-100 dark:bg-slate-800 min-w-0">
+                    <div className="flex-1 h-3 sm:h-3.5 rounded-sm overflow-hidden flex bg-slate-100 dark:bg-slate-800 min-w-0">
                       {keys.map((k) => {
                         const v = Number(row[k]) || 0;
                         if (v <= 0) return null;
@@ -2154,21 +2387,30 @@ function AgingByGroupPanel({ summary = [], byGroup = [], config, qtyLabel, overA
                         );
                       })}
                     </div>
+                    <div className="w-[40px] sm:w-[48px] flex-shrink-0 text-[8px] sm:text-[9px] tabular-nums text-slate-500 dark:text-[#94A3B8] text-right">
+                      {total.toLocaleString("id-ID", { maximumFractionDigits: 0 })}
+                    </div>
                   </div>
                 );
               })
             )}
           </div>
-        </div>
       </div>
     </ChartCard>
   );
 }
 
-
-
 // ── Raw Material: End Stock vs Safety Stock (+ Gap, klik → drill) ──
-function EndVsSafetyTable({ rows = [], qtyLabel, selectedGroup, onSelectGroup, filterUnsafe = false }) {
+function EndVsSafetyTable({
+  rows = [],
+  qtyLabel,
+  selectedGroup,
+  onSelectGroup,
+  filterUnsafe = false,
+  onToggleUnsafe,
+  unsafeCount = 0,
+  tall = false,
+}) {
   const filtered = useMemo(() => {
     if (!filterUnsafe) return rows;
     return rows.filter((r) => Number(r.gap) < -0.01);
@@ -2186,12 +2428,33 @@ function EndVsSafetyTable({ rows = [], qtyLabel, selectedGroup, onSelectGroup, f
     );
   }, [filtered]);
 
+  const unsafeActions = onToggleUnsafe ? (
+    <button
+      type="button"
+      onClick={onToggleUnsafe}
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-bold transition cursor-pointer ${filterUnsafe
+        ? "border-red-400 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400"
+        : "border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+        }`}
+      title="Filter grup Unsafe (gap negatif)"
+    >
+      Unsafe
+      {unsafeCount > 0 && (
+        <span className="px-1 py-0.5 rounded-full bg-red-500 text-white text-[8px] tabular-nums leading-none">
+          {unsafeCount}
+        </span>
+      )}
+    </button>
+  ) : null;
+
   return (
     <ChartCard
       title={`End vs Safety (${qtyLabel})`}
-      subtitle="Gap = End − Safety · Status · klik grup"
+      subtitle="Gap = End − Safety · Safe biru · Unsafe merah · klik grup"
+      actions={unsafeActions}
+      className={tall ? "min-h-[380px] lg:min-h-[440px] h-full" : ""}
     >
-      <div className="overflow-auto max-h-full min-h-0">
+      <div className={`overflow-auto min-h-0 ${tall ? "max-h-[420px] lg:max-h-none flex-1" : "max-h-full"}`}>
         <table className="w-full text-[9px] sm:text-[10px]">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-[#94A3B8] sticky top-0 z-10">
@@ -2292,6 +2555,7 @@ function DrillItemPanel({
   showAllDefault = true,
   showExpired = false,
   title = "End Stock by Items",
+  tall = false,
 }) {
   const hasGroup = Boolean(groupName);
   const displayTitle = hasGroup ? `${title} · ${groupName}` : title;
@@ -2301,7 +2565,7 @@ function DrillItemPanel({
       title={displayTitle}
       subtitle={
         hasGroup
-          ? `Filter grup · Gap = End − Safety (${qtyLabel})`
+          ? `${items.length} item · Gap = End − Safety (${qtyLabel}) · Safe biru · Unsafe merah`
           : showAllDefault
             ? `Semua item · ${items.length} baris · ${qtyLabel}`
             : "Klik grup di End vs Safety untuk filter"
@@ -2313,12 +2577,13 @@ function DrillItemPanel({
             onClick={onClose}
             className="text-[9px] font-semibold text-brand-blue dark:text-brand-blue-dark hover:underline cursor-pointer"
           >
-            Tampilkan Semua
+            ← Kembali ke Grup
           </button>
         ) : null
       }
+      className={tall ? "min-h-[380px] lg:min-h-[440px] h-full" : ""}
     >
-      <div className="overflow-auto max-h-full min-h-0">
+      <div className={`overflow-auto min-h-0 ${tall ? "max-h-[420px] lg:max-h-none flex-1" : "max-h-full"}`}>
         <table className="w-full text-[9px] sm:text-[10px]">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-[#94A3B8] sticky top-0 z-10 text-left">
@@ -2328,12 +2593,13 @@ function DrillItemPanel({
               <th className="px-1.5 py-1 font-bold text-right">End</th>
               <th className="px-1.5 py-1 font-bold text-right">Safety</th>
               <th className="px-1.5 py-1 font-bold text-right">Gap</th>
+              <th className="px-1.5 py-1 font-bold text-center">Status</th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={showExpired ? 6 : 5} className="px-2 py-4 text-center text-slate-400 italic">
+                <td colSpan={showExpired ? 7 : 6} className="px-2 py-4 text-center text-slate-400 italic">
                   Tidak ada item
                 </td>
               </tr>
@@ -2377,10 +2643,21 @@ function DrillItemPanel({
                     <td
                       className={`px-1.5 py-1 text-right tabular-nums font-bold ${row.gap < -0.01
                         ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
-                        : "text-slate-700 dark:text-slate-200"
+                        : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                         }`}
                     >
                       {row.gap.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+                    </td>
+                    <td className="px-1.5 py-1 text-center">
+                      <span
+                        className={`inline-flex px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wide border ${
+                          row.gap < -0.01
+                            ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-800"
+                            : "bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-800"
+                        }`}
+                      >
+                        {row.gap < -0.01 ? "Unsafe" : "Safe"}
+                      </span>
                     </td>
                   </tr>
                 );
