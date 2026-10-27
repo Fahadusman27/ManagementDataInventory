@@ -1,72 +1,39 @@
 package config
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
+	"time"
 
 	_ "github.com/denisenkom/go-mssqldb"
-	"github.com/jmoiron/sqlx"
 )
 
-// Databases menampung semua koneksi terisolasi ke masing-masing DB
-type Databases struct {
-	ManufactureDB *sqlx.DB
-	SalesDB       *sqlx.DB
-	InventoryDB   *sqlx.DB
-	PurchaseDB    *sqlx.DB
-	PpicDB        *sqlx.DB
-	DashboardDB   *sqlx.DB
-}
+// InitDB menginisialisasi connection pool SQL Server dengan parameter optimasi
+func InitDB(cfg *Config) (*sql.DB, error) {
+	dsn := fmt.Sprintf("sqlserver://%s:%s@%s:%s?database=%s&encrypt=disable",
+		cfg.DBUser,
+		cfg.DBPass,
+		cfg.DBHost,
+		cfg.DBPort,
+		cfg.DBName,
+	)
 
-// connectDB membuat koneksi tunggal ke database spesifik
-func connectDB(host, port, user, pass, dbname string) (*sqlx.DB, error) {
-	// SQL Server DSN format: sqlserver://user:pass@host:port?database=dbname
-	dsn := fmt.Sprintf("sqlserver://%s:%s@%s:%s?database=%s", user, pass, host, port, dbname)
-
-	db, err := sqlx.Connect("sqlserver", dsn)
+	db, err := sql.Open("sqlserver", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("error connecting to %s: %w", dbname, err)
+		return nil, fmt.Errorf("gagal membuka koneksi SQL Server: %w", err)
 	}
 
-	// Connection pool settings
+	// Connection Pool Optimization
 	db.SetMaxOpenConns(50)
-	db.SetMaxIdleConns(10)
+	db.SetMaxIdleConns(25)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(5 * time.Minute)
 
-	log.Printf("Successfully connected to Database: %s", dbname)
+	if err := db.Ping(); err != nil {
+		return nil, fmt.Errorf("gagal terhubung ke SQL Server (%s:%s/%s): %w", cfg.DBHost, cfg.DBPort, cfg.DBName, err)
+	}
+
+	log.Printf("✅ Berhasil terhubung ke SQL Server: %s (%s:%s)", cfg.DBName, cfg.DBHost, cfg.DBPort)
 	return db, nil
-}
-
-// ConnectDB membuat koneksi tunggal ke database spesifik berdasarkan Config
-func ConnectDB(cfg *Config) (*sqlx.DB, error) {
-	return connectDB(cfg.DBHost, cfg.DBPort, cfg.DBUser, cfg.DBPass, cfg.DBName)
-}
-
-// InitDatabases membuka koneksi ke database berdasarkan Config
-func InitDatabases(cfg *Config) (*Databases, error) {
-	db, err := ConnectDB(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	dbs := &Databases{
-		ManufactureDB: db,
-		SalesDB:       db,
-		InventoryDB:   db,
-		PurchaseDB:    db,
-		PpicDB:        db,
-		DashboardDB:   db,
-	}
-
-	return dbs, nil
-}
-
-// Close menutup semua koneksi saat aplikasi mati
-func (d *Databases) Close() {
-	closed := make(map[*sqlx.DB]bool)
-	for _, db := range []*sqlx.DB{d.ManufactureDB, d.SalesDB, d.InventoryDB, d.PurchaseDB, d.PpicDB, d.DashboardDB} {
-		if db != nil && !closed[db] {
-			db.Close()
-			closed[db] = true
-		}
-	}
 }

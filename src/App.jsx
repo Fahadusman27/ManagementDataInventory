@@ -1,26 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./index.css";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import { ThemeProvider } from "./context/ThemeContext";
-import { DateRangeProvider } from "./context/DateRangeContext";
-import { ChartTypeProvider } from "./context/ChartTypeContext";
-import { PresentationProvider, usePresentation } from "./context/PresentationContext";
-import Sidebar from "./components/Sidebar";
-import Topbar from "./components/Topbar";
-import PresentTopbar from "./components/PresentTopbar";
-import SEO from "./components/SEO";
+import { AuthProvider, useAuth } from "./shared/context/AuthContext";
+import { ThemeProvider } from "./shared/context/ThemeContext";
+import { DateRangeProvider } from "./shared/context/DateRangeContext";
+import { ChartTypeProvider } from "./shared/context/ChartTypeContext";
+import { PresentationProvider, usePresentation } from "./shared/context/PresentationContext";
+import Sidebar from "./shared/components/Sidebar";
+import Topbar from "./shared/components/Topbar";
+import PresentTopbar from "./shared/components/PresentTopbar";
+import SEO from "./shared/components/SEO";
 
 // ── Code Splitting via React.lazy untuk memangkas TBT & bundle size awal ──
-const DashboardOverview     = React.lazy(() => import("./pages/DashboardOverview"));
-const FGRollPage            = React.lazy(() => import("./pages/FGRollPage"));
-const FGSheeterPage         = React.lazy(() => import("./pages/FGSheeterPage"));
-const RawMaterialPage       = React.lazy(() => import("./pages/RawMaterialPage"));
-const SparepartsPage        = React.lazy(() => import("./pages/SparepartsPage"));
-const ChemicalPage          = React.lazy(() => import("./pages/ChemicalPage"));
-const FuelPage              = React.lazy(() => import("./pages/FuelPage"));
-const FinishingMaterialPage = React.lazy(() => import("./pages/FinishingMaterialPage"));
-const GeneralMaterialPage   = React.lazy(() => import("./pages/GeneralMaterialPage"));
-const LoginPage             = React.lazy(() => import("./pages/LoginPage"));
+const DashboardOverview     = React.lazy(() => import("./features/dashboard/pages/DashboardPage"));
+const FGRollPage            = React.lazy(() => import("./features/fg-roll/pages/FGRollPage"));
+const FGSheeterPage         = React.lazy(() => import("./features/fg-sheeter/pages/FGSheeterPage"));
+const RawMaterialPage       = React.lazy(() => import("./features/stock/pages/RawMaterialPage"));
+const SparepartsPage        = React.lazy(() => import("./features/stock/pages/SparepartsPage"));
+const ChemicalPage          = React.lazy(() => import("./features/stock/pages/ChemicalPage"));
+const FuelPage              = React.lazy(() => import("./features/stock/pages/FuelPage"));
+const FinishingMaterialPage = React.lazy(() => import("./features/stock/pages/FinishingMaterialPage"));
+const GeneralMaterialPage   = React.lazy(() => import("./features/stock/pages/GeneralMaterialPage"));
+const LoginPage             = React.lazy(() => import("./features/auth/pages/LoginPage"));
 
 // Loading Fallback untuk Suspense saat memuat chunk halaman on-demand
 function PageLoadingFallback() {

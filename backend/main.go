@@ -1,75 +1,55 @@
 package main
 
 import (
-	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
 	"time"
 
 	"backend/config"
-	deliveryHTTP "backend/internal/delivery/http"
-
-	_ "github.com/denisenkom/go-mssqldb"
+	"backend/pkg/cache"
+	"backend/repository"
+	"backend/routes"
+	"backend/service"
 )
 
 func main() {
-	// 1. Load Konfigurasi dari .env
+	// 1. Inisialisasi Logger & Konfigurasi
+	config.InitLogger()
 	cfg := config.LoadConfig()
-	if cfg.DBHost == "" {
-		// cfg.DBHost = "localhost"
-		cfg.DBHost = "172.16.1.7"
-	}
-	if cfg.DBPort == "" {
-		cfg.DBPort = "1433" // SQL Server default port
-	}
-	if cfg.DBUser == "" {
-		cfg.DBUser = "sa"
-	}
-	if cfg.DBName == "" {
-		cfg.DBName = "adi_dashboard"
-	}
 
-	// 2. Format DSN SQL Server
-	// encrypt=disable: skip TLS jika SQL Server tidak pakai SSL
-	dsn := fmt.Sprintf("sqlserver://%s:%s@%s:%s?database=%s&encrypt=disable",
-		cfg.DBUser,
-		cfg.DBPass,
-		cfg.DBHost,
-		cfg.DBPort,
-		cfg.DBName,
-	)
-
-	db, err := sql.Open("sqlserver", dsn)
+	// 2. Hubungkan ke Database SQL Server
+	db, err := config.InitDB(cfg)
 	if err != nil {
-		log.Fatalf("Gagal membuka koneksi SQL Server: %v", err)
+		log.Fatalf("❌ Gagal terhubung ke database SQL Server: %v", err)
 	}
 	defer db.Close()
 
-	// Connection Pool Optimization: menjaga koneksi tetap warm & menghindari overhead TCP handshake
-	db.SetMaxOpenConns(50)
-	db.SetMaxIdleConns(25)
-	db.SetConnMaxLifetime(30 * time.Minute)
-	db.SetConnMaxIdleTime(5 * time.Minute)
+	// 3. Inisialisasi In-Memory Cache Global
+	sharedCache := cache.NewMemoryCache(5 * time.Minute)
 
-	// Verifikasi koneksi ke database SQL Server
-	if err := db.Ping(); err != nil {
-		log.Fatalf("Gagal terhubung ke SQL Server (%s:%s/%s): %v", cfg.DBHost, cfg.DBPort, cfg.DBName, err)
-	}
-	log.Printf("Berhasil terhubung ke SQL Server: %s", cfg.DBName)
+	// 4. Inisialisasi Layer Repository (Data Access)
+	userRepo := repository.NewUserRepository(db)
+	stockRepo := repository.NewStockRepository(db)
+	fgRollRepo := repository.NewFGRollRepository(db)
+	fgSheeterRepo := repository.NewFGSheeterRepository(db)
 
-	// 3. Inisialisasi Handler & Router
-	syncHandler := deliveryHTTP.NewSyncHandler(db)
+	// 5. Inisialisasi Layer Service (Business Logic)
+	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
+	stockSvc := service.NewStockService(stockRepo, sharedCache)
+	fgRollSvc := service.NewFGRollService(fgRollRepo, sharedCache)
+	fgSheeterSvc := service.NewFGSheeterService(fgSheeterRepo, sharedCache)
+	dashSvc := service.NewDashboardService(fgRollSvc, fgSheeterSvc, stockSvc, sharedCache)
 
-	// 🔥 Auto Pre-warm Cache: Otomatis memanaskan dan me-refresh data default di background
-	// Pengguna selalu mendapatkan response instan (< 10 ms) tanpa menunggu 60 detik query SQL Server
-	syncHandler.StartCacheWarmer(5 * time.Minute)
+	// 6. 🔥 Background Cache Warmer: Memanaskan cache secara periodik di background
+	dashSvc.StartCacheWarmer(5 * time.Minute)
 
-	router := deliveryHTTP.NewRouter(syncHandler)
+	// 7. Inisialisasi Layer Routes (HTTP Transport)
+	router := routes.InitRouter(cfg, authSvc, stockSvc, fgRollSvc, fgSheeterSvc, dashSvc)
 
-	// 4. Jalankan HTTP Server
-	port := ":8080"
-	fmt.Printf("🚀 Server Backend Go berjalan di http://localhost%s (Port 8080)\n", port)
+	// 8. Jalankan HTTP Server
+	port := ":" + cfg.AppPort
+	fmt.Printf("🚀 Server Backend Go berjalan di http://localhost%s (Port %s)\n", port, cfg.AppPort)
 	if err := http.ListenAndServe(port, router); err != nil {
 		log.Fatalf("Server gagal berjalan: %v", err)
 	}

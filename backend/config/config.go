@@ -1,35 +1,27 @@
 package config
 
-import (
-	"log"
-	"os"
-	"strings"
-
-	"github.com/joho/godotenv"
-)
-
+// Config menampung semua konfigurasi aplikasi backend
 type Config struct {
-	DBHost string
-	DBPort string
-	DBUser string
-	DBPass string
-	DBName string
+	AppPort   string
+	DBHost    string
+	DBPort    string
+	DBUser    string
+	DBPass    string
+	DBName    string
+	JWTSecret string
 }
 
+// LoadConfig memuat semua konfigurasi aplikasi dari file .env atau default
 func LoadConfig() *Config {
-	err := godotenv.Load()
-	if err != nil {
-		// Fallback to parent directory if running from backend folder
-		if errParent := godotenv.Load("../.env"); errParent != nil {
-			log.Println("No .env file found, reading from OS environment variables")
-		}
-	}
+	LoadEnv()
 
 	return &Config{
-		DBHost: strings.TrimSpace(os.Getenv("DB_HOST")),
-		DBPort: strings.TrimSpace(os.Getenv("DB_PORT")),
-		DBUser: strings.TrimSpace(os.Getenv("DB_USER")),
-		DBPass: strings.TrimSpace(os.Getenv("DB_PASS")),
-		DBName: strings.TrimSpace(os.Getenv("DB_NAME")),
+		AppPort:   GetEnv("PORT", "8080"),
+		DBHost:    GetEnv("DB_HOST", "172.16.1.7"),
+		DBPort:    GetEnv("DB_PORT", "1433"),
+		DBUser:    GetEnv("DB_USER", "sa"),
+		DBPass:    GetEnv("DB_PASS", ""),
+		DBName:    GetEnv("DB_NAME", "adi_dashboard"),
+		JWTSecret: GetEnv("JWT_SECRET", "adiprima-one-ppic-inventory-secret-2026"),
 	}
 }
