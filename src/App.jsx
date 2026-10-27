@@ -8,16 +8,39 @@ import { PresentationProvider, usePresentation } from "./context/PresentationCon
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import PresentTopbar from "./components/PresentTopbar";
-import DashboardOverview from "./pages/DashboardOverview";
-import FGRollPage from "./pages/FGRollPage";
-import FGSheeterPage from "./pages/FGSheeterPage";
-import RawMaterialPage from "./pages/RawMaterialPage";
-import SparepartsPage from "./pages/SparepartsPage";
-import ChemicalPage from "./pages/ChemicalPage";
-import FuelPage from "./pages/FuelPage";
-import FinishingMaterialPage from "./pages/FinishingMaterialPage";
-import GeneralMaterialPage from "./pages/GeneralMaterialPage";
-import LoginPage from "./pages/LoginPage";
+import SEO from "./components/SEO";
+
+// ── Code Splitting via React.lazy untuk memangkas TBT & bundle size awal ──
+const DashboardOverview     = React.lazy(() => import("./pages/DashboardOverview"));
+const FGRollPage            = React.lazy(() => import("./pages/FGRollPage"));
+const FGSheeterPage         = React.lazy(() => import("./pages/FGSheeterPage"));
+const RawMaterialPage       = React.lazy(() => import("./pages/RawMaterialPage"));
+const SparepartsPage        = React.lazy(() => import("./pages/SparepartsPage"));
+const ChemicalPage          = React.lazy(() => import("./pages/ChemicalPage"));
+const FuelPage              = React.lazy(() => import("./pages/FuelPage"));
+const FinishingMaterialPage = React.lazy(() => import("./pages/FinishingMaterialPage"));
+const GeneralMaterialPage   = React.lazy(() => import("./pages/GeneralMaterialPage"));
+const LoginPage             = React.lazy(() => import("./pages/LoginPage"));
+
+// Loading Fallback untuk Suspense saat memuat chunk halaman on-demand
+function PageLoadingFallback() {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-4 min-h-[400px]">
+      <div className="w-10 h-10 border-3 border-brand-blue/20 border-t-brand-blue rounded-full animate-spin" />
+      <span className="text-xs font-medium text-slate-500 dark:text-slate-400 animate-pulse">
+        Memuat modul...
+      </span>
+    </div>
+  );
+}
+
+function LoginLoadingFallback() {
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center bg-slate-950 text-white">
+      <div className="w-10 h-10 border-3 border-blue-500/20 border-t-blue-500 rounded-full animate-spin" />
+    </div>
+  );
+}
 
 const PAGES = {
   dashboard:             { Component: DashboardOverview,      title: "Dashboard Overview",      subtitle: "Ringkasan Stok & Aktivitas Terkini" },
@@ -143,15 +166,27 @@ function AppContent() {
 
   const { isAuthenticated } = useAuth();
 
-  // Jika belum login, tampilkan layar LoginPage full screen
+  // Jika belum login, tampilkan layar LoginPage full screen dengan Suspense
   if (!isAuthenticated) {
-    return <LoginPage />;
+    return (
+      <React.Suspense fallback={<LoginLoadingFallback />}>
+        <SEO
+          title="Admin Login"
+          description="Portal Login PPIC PT Adiprima Suraprinta. Akses resmi manajemen persediaan dan pergudangan."
+        />
+        <LoginPage />
+      </React.Suspense>
+    );
   }
 
   const { Component: ActivePage, title, subtitle } = PAGES[activePage] ?? PAGES.dashboard;
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 dark:bg-[#12181F] dark:text-[#F8FAFC] antialiased">
+      <SEO
+        title={title}
+        description={`${title} - ${subtitle || "Sistem Manajemen Inventaris"}. Monitoring data PPIC PT Adiprima Suraprinta secara real-time.`}
+      />
       {!presentMode && (
         <Sidebar
           activePage={activePage}
@@ -176,7 +211,9 @@ function AppContent() {
           />
         )}
         <PresentationScaleWrapper active={presentMode}>
-          <ActivePage />
+          <React.Suspense fallback={<PageLoadingFallback />}>
+            <ActivePage />
+          </React.Suspense>
         </PresentationScaleWrapper>
       </main>
     </div>

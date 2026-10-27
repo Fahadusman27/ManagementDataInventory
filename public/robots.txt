@@ -1,0 +1,7 @@
+# robots.txt for PT Adiprima Suraprinta - PPIC Inventory Dashboard
+User-agent: *
+Allow: /
+
+# Cegah crawler mengindeks endpoint API privat dan otentikasi
+Disallow: /api/
+Disallow: /api/v1/

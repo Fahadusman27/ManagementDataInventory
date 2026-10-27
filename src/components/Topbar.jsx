@@ -36,7 +36,7 @@ export default function Topbar({ pageTitle, pageSubtitle, onToggleSidebar, sideb
         <button
           onClick={onToggleSidebar}
           title={sidebarOpen ? "Tutup Sidebar" : "Buka Sidebar"}
-          aria-label="Toggle Sidebar"
+          aria-label={sidebarOpen ? "Tutup Sidebar" : "Buka Sidebar"}
           className="flex lg:hidden items-center justify-center w-8 h-8 rounded-lg
             border border-slate-200 dark:border-[#334155]
             bg-white dark:bg-[#1E293B]
@@ -44,7 +44,7 @@ export default function Topbar({ pageTitle, pageSubtitle, onToggleSidebar, sideb
             text-slate-700 dark:text-[#94A3B8] hover:text-brand-blue dark:hover:text-brand-blue-dark
             transition-all shadow-xs flex-shrink-0 cursor-pointer"
         >
-          {sidebarOpen ? <X size={16} /> : <Menu size={16} />}
+          {sidebarOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
         </button>
 
         <div className="min-w-0">

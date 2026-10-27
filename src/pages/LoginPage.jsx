@@ -11,7 +11,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import localBg from "../assets/login-bg.jpg";
+import localBg from "../assets/login-bg.webp";
 
 /**
  * Modern Retail & Warehouse Inventory Login Page
@@ -44,7 +44,7 @@ export default function LoginPage({
     }
   }, [auth?.sessionExpiredMessage]);
 
-  const bgUrl = backgroundImage || localBg || "/login-bg.jpg";
+  const bgUrl = backgroundImage || localBg || "/login-bg.webp";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -116,15 +116,16 @@ export default function LoginPage({
           onClick={onBackToDashboard}
           className="absolute top-5 left-5 z-20 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/15 text-white/80 hover:text-white text-xs font-medium transition-all cursor-pointer shadow-lg"
           title="Kembali ke Dashboard"
+          aria-label="Kembali ke Dashboard"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Kembali ke Dashboard</span>
         </button>
       )}
 
       {/* ── Glassmorphism Card (Dark Translucent: bg-black/55 backdrop-blur-md) ── */}
       <div className="relative z-10 w-full max-w-[420px] bg-black/55 backdrop-blur-md border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl shadow-black/80 text-white transition-all">
-        
+
         {/* Top Highlight Sheen */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
 
@@ -133,8 +134,10 @@ export default function LoginPage({
           {/* Logo Tanpa Background Warna */}
           <div className="w-12 h-12 p-0.5 flex items-center justify-center mb-3 bg-transparent">
             <img
-              src="/logo.jpeg"
+              src="/logo.webp"
               alt="PT Adiprima Suraprinta"
+              width="48"
+              height="48"
               className="w-full h-full object-contain rounded-xl"
               onError={(e) => { e.currentTarget.style.display = "none"; }}
             />
@@ -171,7 +174,7 @@ export default function LoginPage({
 
         {/* ── Form Inputs ── */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          
+
           {/* 1. Input Nomor ID */}
           <div>
             <label
@@ -182,7 +185,7 @@ export default function LoginPage({
             </label>
             <div className="relative flex items-center group">
               <div className="absolute left-4.5 text-gray-500 group-focus-within:text-blue-600 transition-colors pointer-events-none">
-                <User className="w-5 h-5" />
+                <User className="w-5 h-5" aria-hidden="true" />
               </div>
               <input
                 id="nomorID"
@@ -198,7 +201,7 @@ export default function LoginPage({
                 }}
                 placeholder="Masukkan Nomor ID"
                 disabled={isLoading}
-                className="w-full bg-white text-gray-900 placeholder:text-gray-400 font-medium pl-12 pr-4 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
+                className="w-full bg-white text-gray-900 placeholder:text-gray-500 font-medium pl-12 pr-4 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
               />
             </div>
           </div>
@@ -213,7 +216,7 @@ export default function LoginPage({
             </label>
             <div className="relative flex items-center group">
               <div className="absolute left-4.5 text-gray-500 group-focus-within:text-blue-600 transition-colors pointer-events-none">
-                <Lock className="w-5 h-5" />
+                <Lock className="w-5 h-5" aria-hidden="true" />
               </div>
               <input
                 id="password"
@@ -229,20 +232,24 @@ export default function LoginPage({
                 }}
                 placeholder="Masukkan Password"
                 disabled={isLoading}
-                className="w-full bg-white text-gray-900 placeholder:text-gray-400 font-medium pl-12 pr-12 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
+                className="w-full bg-white text-gray-900 placeholder:text-gray-500 font-medium pl-12 pr-12 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 disabled={isLoading}
                 title={showPassword ? "Sembunyikan password" : "Lihat password"}
-                className="absolute right-3.5 p-1 text-gray-400 hover:text-gray-700 active:scale-95 transition-all rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
+                className="absolute right-3.5 p-1 text-gray-500 hover:text-gray-800 active:scale-95 transition-all rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
                 {showPassword ? (
-                  <EyeOff className="w-5 h-5" />
+                  <EyeOff className="w-5 h-5" aria-hidden="true" />
                 ) : (
-                  <Eye className="w-5 h-5" />
+                  <Eye className="w-5 h-5" aria-hidden="true" />
                 )}
+                <span className="sr-only">
+                  {showPassword ? "Sembunyikan password" : "Lihat password"}
+                </span>
               </button>
             </div>
           </div>
@@ -256,13 +263,13 @@ export default function LoginPage({
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                   <span>MEMPROSES...</span>
                 </>
               ) : (
                 <>
                   <span>LOGIN</span>
-                  <LogIn className="w-4 h-4 ml-0.5" />
+                  <LogIn className="w-4 h-4 ml-0.5" aria-hidden="true" />
                 </>
               )}
             </button>
@@ -271,10 +278,10 @@ export default function LoginPage({
 
         {/* ── Footer Info / System Brand ── */}
         <div className="mt-8 pt-4 border-t border-white/10 text-center">
-          <p className="text-[11px] text-gray-400 font-medium">
+          <p className="text-[11px] text-gray-300 font-medium">
             {systemName}
           </p>
-          <p className="text-[10px] text-gray-500 mt-1">
+          <p className="text-[10px] text-gray-400 mt-1">
             Akses resmi hanya untuk personil pergudangan & otorisasi internal.
           </p>
         </div>

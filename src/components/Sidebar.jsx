@@ -23,15 +23,15 @@ const ACTIVE_PAGES = new Set([
 ]);
 
 const NAV_ITEMS = [
-  { id: "dashboard",          label: "Dashboard",          Icon: LayoutDashboard, section: null },
-  { id: "fg-roll",            label: "FG Roll",            Icon: ScrollText,      section: "Finished Goods" },
-  { id: "fg-sheeter",         label: "FG Sheeter",         Icon: Layers,          section: "Finished Goods" },
-  { id: "raw-material",       label: "Raw Material",       Icon: FlaskConical,    section: "Inventory" },
-  { id: "chemical",           label: "Chemical",           Icon: Beaker,          section: "Inventory" },
-  { id: "fuel",               label: "Fuel",               Icon: Flame,           section: "Inventory" },
-  { id: "finishing-material", label: "Finishing Material", Icon: Layers,          section: "Inventory" },
-  { id: "general-material",   label: "General Material",   Icon: Package,         section: "Inventory" },
-  { id: "spareparts",         label: "Spareparts",         Icon: Wrench,          section: "Inventory" },
+  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, section: null },
+  { id: "fg-roll", label: "FG Roll", Icon: ScrollText, section: "Finished Goods" },
+  { id: "fg-sheeter", label: "FG Sheeter", Icon: Layers, section: "Finished Goods" },
+  { id: "raw-material", label: "Raw Material", Icon: FlaskConical, section: "Inventory" },
+  { id: "chemical", label: "Chemical", Icon: Beaker, section: "Inventory" },
+  { id: "fuel", label: "Fuel", Icon: Flame, section: "Inventory" },
+  { id: "finishing-material", label: "Finishing Material", Icon: Layers, section: "Inventory" },
+  { id: "general-material", label: "General Material", Icon: Package, section: "Inventory" },
+  { id: "spareparts", label: "Spareparts", Icon: Wrench, section: "Inventory" },
 ];
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
@@ -88,12 +88,10 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
         className={`fixed lg:relative left-0 bottom-0 z-40 lg:z-20 flex flex-col flex-shrink-0
           bg-white dark:bg-[#1E293B] border-r border-slate-200 dark:border-[#334155]
           transition-all duration-300 ease-in-out overflow-hidden
-          ${
-            isDesktop
-              ? `top-0 h-screen ${isExpanded ? "w-56 shadow-xl" : "w-[64px] shadow-none"}`
-              : `top-12 md:top-13 h-[calc(100vh-3rem)] md:h-[calc(100vh-3.25rem)] w-[260px] shadow-2xl ${
-                  isExpanded ? "translate-x-0" : "-translate-x-full"
-                }`
+          ${isDesktop
+            ? `top-0 h-screen ${isExpanded ? "w-56 shadow-xl" : "w-[64px] shadow-none"}`
+            : `top-12 md:top-13 h-[calc(100vh-3rem)] md:h-[calc(100vh-3.25rem)] w-[260px] shadow-2xl ${isExpanded ? "translate-x-0" : "-translate-x-full"
+            }`
           }`}
       >
         {/* ── Header / Brand (Tanpa Background Warna) ── */}
@@ -103,16 +101,16 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
         >
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`flex items-center justify-center flex-shrink-0 bg-transparent transition-all ${
-                isExpanded ? "w-9 h-9" : "w-8 h-8"
-              }`}
+              className={`flex items-center justify-center flex-shrink-0 bg-transparent transition-all ${isExpanded ? "w-9 h-9" : "w-8 h-8"
+                }`}
             >
               <img
-                src="/logo.jpeg"
+                src="/logo.webp"
                 alt="PT Adiprima Suraprinta"
-                className={`object-contain rounded-xl transition-all ${
-                  isExpanded ? "w-8 h-8" : "w-7 h-7"
-                }`}
+                width="32"
+                height="32"
+                className={`object-contain rounded-xl transition-all ${isExpanded ? "w-8 h-8" : "w-7 h-7"
+                  }`}
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
                 }}
@@ -158,33 +156,30 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                   <button
                     onClick={isMaintenance ? undefined : () => onNavigate(item.id)}
                     title={!isExpanded ? item.label : undefined}
+                    aria-label={item.label}
                     disabled={isMaintenance}
                     className={`w-full flex items-center gap-2.5 rounded-xl text-[12px] sm:text-[13px] font-medium transition-all duration-150 group
                       ${!isExpanded && isDesktop ? "justify-center px-0 py-2.5" : "justify-start px-2.5 py-2"}
-                      ${
-                        isMaintenance
-                          ? "opacity-40 cursor-not-allowed select-none"
-                          : "cursor-pointer"
+                      ${isMaintenance
+                        ? "opacity-40 cursor-not-allowed select-none"
+                        : "cursor-pointer"
                       }
-                      ${
-                        isActive && !isMaintenance
-                          ? "bg-brand-blue/10 dark:bg-brand-blue-dark/20 text-brand-blue dark:text-brand-blue-dark font-semibold shadow-xs"
-                          : !isMaintenance
+                      ${isActive && !isMaintenance
+                        ? "bg-brand-blue/10 dark:bg-brand-blue-dark/20 text-brand-blue dark:text-brand-blue-dark font-semibold shadow-xs"
+                        : !isMaintenance
                           ? "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-[#F8FAFC]"
                           : "text-slate-400 dark:text-[#64748B]"
                       }`}
                   >
                     {/* Icon */}
                     <span
-                      className={`flex-shrink-0 transition-transform duration-150 ${
-                        !isMaintenance ? "group-hover:scale-110" : ""
-                      } ${
-                        isActive && !isMaintenance
+                      className={`flex-shrink-0 transition-transform duration-150 ${!isMaintenance ? "group-hover:scale-110" : ""
+                        } ${isActive && !isMaintenance
                           ? "text-brand-blue dark:text-brand-blue-dark"
                           : isMaintenance
-                          ? "text-slate-400 dark:text-[#64748B]"
-                          : "text-slate-500 dark:text-[#94A3B8] group-hover:text-brand-blue dark:group-hover:text-brand-blue-dark"
-                      }`}
+                            ? "text-slate-400 dark:text-[#64748B]"
+                            : "text-slate-500 dark:text-[#94A3B8] group-hover:text-brand-blue dark:group-hover:text-brand-blue-dark"
+                        }`}
                     >
                       <item.Icon size={18} strokeWidth={isActive ? 2.25 : 1.75} />
                     </span>

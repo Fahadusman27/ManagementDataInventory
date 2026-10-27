@@ -40,6 +40,13 @@ func NewRouter(handler *InventoryHandler) http.Handler {
 		w.Write([]byte(`{"status":"healthy"}`))
 	})
 
+	// Route SEO: robots.txt yang valid untuk memenuhi skor SEO Lighthouse & crawler audit
+	r.Get("/robots.txt", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /api/v1/\n"))
+	})
+
 	// Endpoint utama inventaris sesuai spesifikasi: GET /api/stock/:type
 	r.Get("/api/stock/{type}", handler.HandleGetStockByType)
 

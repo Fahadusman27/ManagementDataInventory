@@ -1,13 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PT Adiprima Suraprinta</title>
+    <meta name="theme-color" content="#119BDE" />
+
+    <!-- ── SEO & Search Engine Crawlers ── -->
+    <title>PT Adiprima Suraprinta - PPIC Inventory Dashboard</title>
+    <meta
+      name="description"
+      content="Sistem Informasi Manajemen Inventaris Pergudangan PPIC PT Adiprima Suraprinta. Monitoring stok roll, sheeter, dan material pabrik secara real-time."
+    />
+    <meta name="robots" content="index, follow" />
+
+    <!-- ── Font Performance: Hindari render-blocking @import di CSS ── -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    />
+
+    <!-- ── Preload Critical Above-The-Fold Assets (LCP Booster) ── -->
+    <link rel="preload" href="/logo.webp" as="image" type="image/webp" />
+    <link
+      rel="preload"
+      href="/login-bg.webp"
+      as="image"
+      type="image/webp"
+      fetchpriority="high"
+    />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
+

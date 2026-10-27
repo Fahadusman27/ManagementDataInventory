@@ -146,7 +146,7 @@ dashboard/
 ├── vite.config.js
 ├── public/
 │   ├── favicon.svg
-│   └── logo.jpeg
+│   └── logo.webp
 ├── backend/
 │   ├── .env
 │   ├── go.mod
@@ -246,7 +246,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 
 ### 2. Direktori Public
 
-#### `public/logo.jpeg`
+#### `public/logo.webp`
 - **Isi**: File gambar logo resmi PT Adiprima Suraprinta.
 - **Fungsi**: Ditampilkan pada header sidebar, kartu login, dan header mode presentasi sebagai identitas resmi perusahaan.
 
