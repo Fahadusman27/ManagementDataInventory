@@ -105,7 +105,7 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                 }`}
             >
               <img
-                src="/logo.webp"
+                src={`${import.meta.env.BASE_URL}logo.webp`}
                 alt="PT Adiprima Suraprinta"
                 width="32"
                 height="32"

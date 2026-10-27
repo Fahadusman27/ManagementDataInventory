@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+
 export default defineConfig({
   plugins: [
     react(),
@@ -10,10 +11,17 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080', // ganti 8080 sesuai port backend Go kamu
+        target: 'http://172.16.1.7:8080', // ganti 8080 sesuai port backend Go kamu
         changeOrigin: true,
       },
     },
   },
+  base: './',
 })
 
+// export default defineConfig({
+//   plugins: [react(),
+//   tailwindcss(),
+//   ],
+//   base: './', // Tambahkan baris ini
+// })

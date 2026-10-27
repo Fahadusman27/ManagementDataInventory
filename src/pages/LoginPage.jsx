@@ -44,7 +44,7 @@ export default function LoginPage({
     }
   }, [auth?.sessionExpiredMessage]);
 
-  const bgUrl = backgroundImage || localBg || "/login-bg.webp";
+  const bgUrl = backgroundImage || localBg || `${import.meta.env.BASE_URL}login-bg.webp`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -134,7 +134,7 @@ export default function LoginPage({
           {/* Logo Tanpa Background Warna */}
           <div className="w-12 h-12 p-0.5 flex items-center justify-center mb-3 bg-transparent">
             <img
-              src="/logo.webp"
+              src={`${import.meta.env.BASE_URL}logo.webp`}
               alt="PT Adiprima Suraprinta"
               width="48"
               height="48"

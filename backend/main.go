@@ -17,7 +17,8 @@ func main() {
 	// 1. Load Konfigurasi dari .env
 	cfg := config.LoadConfig()
 	if cfg.DBHost == "" {
-		cfg.DBHost = "localhost"
+		// cfg.DBHost = "localhost"
+		cfg.DBHost = "172.16.1.7"
 	}
 	if cfg.DBPort == "" {
 		cfg.DBPort = "1433" // SQL Server default port
@@ -68,7 +69,7 @@ func main() {
 
 	// 4. Jalankan HTTP Server
 	port := ":8080"
-	fmt.Printf("🚀 Server berjalan di http://localhost%s\n", port)
+	fmt.Printf("🚀 Server Backend Go berjalan di http://localhost%s (Port 8080)\n", port)
 	if err := http.ListenAndServe(port, router); err != nil {
 		log.Fatalf("Server gagal berjalan: %v", err)
 	}
