@@ -20,9 +20,9 @@ export default function FinishingMaterialPage() {
     <StockBarangPage
       title="Finishing Material"
       tipe="P"
-      defaultUnit="ton"
+      defaultUnit="unit"
       showTop5={false}
-      showUsagePie={true}   // pie by Item
+      showUsagePie={true}
       showDeptUsage={false}
     />
   );

@@ -287,8 +287,10 @@ export default function StockBarangPage({
   const [filterUnsafeOnly, setFilterUnsafeOnly] = useState(false);
   const [rmViewTab, setRmViewTab] = useState("charts"); // Raw Material: charts | table | all
   const { presentMode } = usePresentation();
-  // Aging unit: "ton" | "juta"
-  const [agingUnit, setAgingUnit] = useState("ton");
+  // Aging unit: "ton" | "juta" — P / A / S default ke Rupiah
+  const [agingUnit, setAgingUnit] = useState(
+    tipe === "P" || tipe === "A" || tipe === "S" ? "juta" : "ton"
+  );
   // Drill-down grup / item ranking → filter chart + detail
   const [drillGroup, setDrillGroup] = useState(null);
   const [drillItem, setDrillItem] = useState(null);
@@ -1086,12 +1088,16 @@ export default function StockBarangPage({
   }, [hasSafetyStock, filteredData, scopedData, drillGroup, drillItem, qty, valMultiplier, tipe]);
 
   // Ranking by inventory value (IDR) — list penuh agar bisa diklik (filter pakai scoped di chart lain)
+  // Finishing / General / Spareparts: label = "Nama · Group"
   const endStockByValue = useMemo(() => {
     const map = {};
+    const useNameGroup = isFinishing || isGeneral || isSpareparts;
     filteredData.forEach((r) => {
-      const key = r.nama && r.nama !== "–" ? r.nama : r.itemId;
+      const nama = r.nama && r.nama !== "–" ? r.nama : r.itemId;
+      const grup = r.group && r.group !== "–" ? r.group : "";
+      const key = useNameGroup && grup ? `${nama} · ${grup}` : nama;
       if (!map[key]) {
-        map[key] = { label: key, value: 0, qty: 0, unit: r.sat || qtyLabel };
+        map[key] = { label: key, value: 0, qty: 0, unit: r.sat || qtyLabel, nama, group: grup };
       }
       map[key].value += valMultiplier(r.endRp);
       map[key].qty += qty(r.endQty);
@@ -1100,7 +1106,24 @@ export default function StockBarangPage({
       .filter((r) => r.value > 0 || r.qty > 0)
       .sort((a, b) => b.value - a.value)
       .slice(0, 12);
-  }, [filteredData, valMultiplier, qty, qtyLabel]);
+  }, [filteredData, valMultiplier, qty, qtyLabel, isFinishing, isGeneral, isSpareparts]);
+
+  // End Stock by Inventory Value by Group (Finishing layout)
+  const endStockByGroupValue = useMemo(() => {
+    const map = {};
+    filteredData.forEach((r) => {
+      const key = r.group && r.group !== "–" ? r.group : "Lainnya";
+      if (!map[key]) {
+        map[key] = { label: key, value: 0, qty: 0 };
+      }
+      map[key].value += valMultiplier(r.endRp);
+      map[key].qty += qty(r.endQty);
+    });
+    return Object.values(map)
+      .filter((r) => r.value > 0 || r.qty > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 12);
+  }, [filteredData, valMultiplier, qty]);
 
   // Pie by group ikut drill (override pieByGroup untuk display scoped)
   const pieByGroupScoped = useMemo(() => {
@@ -1256,12 +1279,14 @@ export default function StockBarangPage({
     }
 
     if (isFinishing) {
-      // Kolom Khusus Finishing Material (26 Kolom Sesuai Request User)
+      // Kolom Khusus Finishing Material (+ SafetyStock)
       return [
         { key: "ItemID", label: "ItemID", type: "code" },
         { key: "Nama", label: "Nama", type: "text" },
         { key: "Tipe", label: "Tipe", type: "badge" },
         { key: "GroupPPIC", label: "GroupPPIC", type: "badge" },
+        { key: "SafetyStock", label: "SafetyStock", type: "number" },
+        { key: "FlagSafetyStock", label: "FlagSafetyStock", type: "number" },
         { key: "BeginStock_Unit", label: "BeginStock_Unit", type: "number" },
         { key: "BeginStock_Rp", label: "BeginStock_Rp", type: "number" },
         { key: "InBPB_Unit", label: "InBPB_Unit", type: "number" },
@@ -2141,6 +2166,277 @@ export default function StockBarangPage({
             />
           )}
         </div>
+      ) : isFinishing ? (
+        <div className="space-y-1.5 w-full">
+          {/* Tab Grafik / Tabel / Semua */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-100/80 dark:bg-slate-800/80 text-[11px] font-medium">
+              <button type="button" onClick={() => setRmViewTab("charts")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "charts" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <BarChart2 size={11} /><span>Grafik</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("table")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "table" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Table2 size={11} /><span>Tabel</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("all")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "all" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Eye size={11} /><span>Semua</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Chip filter aktif */}
+          {(drillGroup || drillItem) && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {drillGroup && (
+                <button type="button" onClick={() => setDrillGroup(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer">
+                  Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {drillItem && (
+                <button type="button" onClick={() => setDrillItem(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer">
+                  Item: {drillItem}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {(rmViewTab === "charts" || rmViewTab === "all") && (
+            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""}`}>
+              {/* KIRI: End Stock by Inventory Value by Group + Safety Stock Detail (statis) */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[220px] lg:min-h-[240px]">
+                  <RankingChart
+                    data={endStockByGroupValue}
+                    title="End Stock by Inventory Value by Group"
+                    subtitle={
+                      drillGroup
+                        ? `Filter: ${drillGroup} · klik lagi untuk reset`
+                        : `Top group by nilai (${valLabel}) · klik bar untuk filter`
+                    }
+                    valueLabel={valLabel}
+                    slotId="chart-movement"
+                    height={160}
+                    labelWidth={100}
+                    labelMaxLen={18}
+                    selectedLabel={drillGroup}
+                    onBarClick={(label) => {
+                      setDrillGroup((prev) => (prev === label ? null : label));
+                      setDrillItem(null);
+                    }}
+                  />
+                </div>
+                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+                  <SafetyStockDetailTable
+                    rows={drillItems.length > 0 ? drillItems : belowSafetyItems}
+                    qtyLabel={qtyLabel}
+                    groupName={drillGroup}
+                  />
+                </div>
+              </div>
+
+              {/* KANAN: Komposisi Aging (Unit/Juta) + Aging by Group (detail seperti RM) */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+                  <DistributionChart
+                    data={agingSummaryScoped
+                      .filter((s) => s.value > 0)
+                      .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
+                    title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
+                    subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
+                    unit={agingUnit === "juta" ? valLabel : qtyLabel}
+                    slotId="chart-aging"
+                    mergeOthers={false}
+                    height={150}
+                    actions={
+                      <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                        <button type="button" onClick={() => setAgingUnit("ton")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                          {qtyLabel}
+                        </button>
+                        <button type="button" onClick={() => setAgingUnit("juta")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                          Juta
+                        </button>
+                      </div>
+                    }
+                  />
+                </div>
+                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+                  <AgingByGroupPanel
+                    summary={agingSummaryScoped}
+                    byGroup={agingByGroup}
+                    config={agingCategoryConfig}
+                    qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
+                    overAgedValue={
+                      agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
+                    }
+                    filterHint={drillGroup}
+                    selectedGroup={drillGroup}
+                    onSelectGroup={(g) => {
+                      setDrillGroup((prev) => (prev === g ? null : g));
+                      setDrillItem(null);
+                    }}
+                    title="Aging Stock"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(rmViewTab === "table" || rmViewTab === "all") && (
+            <DataTable
+              data={scopedData}
+              title={`Detail Inventaris: ${title}`}
+              subtitle={
+                loading
+                  ? "Memuat data dari database..."
+                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                      drillGroup ? ` · filter: ${drillGroup}` : ""
+                    }${drillItem ? ` · item: ${drillItem}` : ""}`
+              }
+              searchKeys={searchKeys}
+              columns={tableColumns}
+              paginate={true}
+              defaultPageSize={25}
+            />
+          )}
+        </div>
+      ) : isGeneral || isSpareparts ? (
+        <div className="space-y-1.5 w-full">
+          {/* Tab Grafik / Tabel / Semua */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-100/80 dark:bg-slate-800/80 text-[11px] font-medium">
+              <button type="button" onClick={() => setRmViewTab("charts")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "charts" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <BarChart2 size={11} /><span>Grafik</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("table")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "table" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Table2 size={11} /><span>Tabel</span>
+              </button>
+              <button type="button" onClick={() => setRmViewTab("all")}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "all" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
+                <Eye size={11} /><span>Semua</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Chip filter aktif */}
+          {(drillGroup || drillItem) && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {drillGroup && (
+                <button type="button" onClick={() => setDrillGroup(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer">
+                  Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {drillItem && (
+                <button type="button" onClick={() => setDrillItem(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer">
+                  Item: {drillItem}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {(rmViewTab === "charts" || rmViewTab === "all") && (
+            <div className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""}`}>
+              {/* KIRI: End Stock by Inventory Value by Group */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[280px] lg:min-h-[320px]">
+                  <RankingChart
+                    data={endStockByGroupValue}
+                    title="End Stock by Inventory Value by Group"
+                    subtitle={
+                      drillGroup
+                        ? `Filter: ${drillGroup} · klik lagi untuk reset`
+                        : `Top group by nilai (${valLabel}) · klik bar untuk filter`
+                    }
+                    valueLabel={valLabel}
+                    slotId="chart-movement"
+                    height={220}
+                    labelWidth={100}
+                    labelMaxLen={18}
+                    selectedLabel={drillGroup}
+                    onBarClick={(label) => {
+                      setDrillGroup((prev) => (prev === label ? null : label));
+                      setDrillItem(null);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* KANAN: Komposisi Aging (Unit/Juta) + Aging by Group (detail) */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+                  <DistributionChart
+                    data={agingSummaryScoped
+                      .filter((s) => s.value > 0)
+                      .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
+                    title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
+                    subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
+                    unit={agingUnit === "juta" ? valLabel : qtyLabel}
+                    slotId="chart-aging"
+                    mergeOthers={false}
+                    height={150}
+                    actions={
+                      <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                        <button type="button" onClick={() => setAgingUnit("ton")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                          {qtyLabel}
+                        </button>
+                        <button type="button" onClick={() => setAgingUnit("juta")}
+                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                          Juta
+                        </button>
+                      </div>
+                    }
+                  />
+                </div>
+                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+                  <AgingByGroupPanel
+                    summary={agingSummaryScoped}
+                    byGroup={agingByGroup}
+                    config={agingCategoryConfig}
+                    qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
+                    overAgedValue={
+                      agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
+                    }
+                    filterHint={drillGroup}
+                    selectedGroup={drillGroup}
+                    onSelectGroup={(g) => {
+                      setDrillGroup((prev) => (prev === g ? null : g));
+                      setDrillItem(null);
+                    }}
+                    title="Aging Stock"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(rmViewTab === "table" || rmViewTab === "all") && (
+            <DataTable
+              data={scopedData}
+              title={`Detail Inventaris: ${title}`}
+              subtitle={
+                loading
+                  ? "Memuat data dari database..."
+                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                      drillGroup ? ` · filter: ${drillGroup}` : ""
+                    }${drillItem ? ` · item: ${drillItem}` : ""}`
+              }
+              searchKeys={searchKeys}
+              columns={tableColumns}
+              paginate={true}
+              defaultPageSize={25}
+            />
+          )}
+        </div>
       ) : isFuel ? (
         <div className="space-y-1.5 w-full">
           <div className="flex items-center gap-1 flex-wrap">
@@ -2257,28 +2553,7 @@ export default function StockBarangPage({
       <ChartGrid
         stacked={
           /* CHART / TABEL atas-kiri */
-          isFinishing || isGeneral || isSpareparts ? (
-            /* Value categories: ranking IDR — klik bar → filter chart/tabel lain */
-            <RankingChart
-              data={endStockByValue}
-              title="End Stock by Inventory Value"
-              subtitle={
-                drillItem
-                  ? `Filter: ${drillItem} · klik lagi untuk reset`
-                  : `Top item by nilai (${valLabel}) · klik bar untuk filter`
-              }
-              valueLabel={valLabel}
-              slotId="chart-movement"
-              height={150}
-              labelWidth={120}
-              labelMaxLen={22}
-              selectedLabel={drillItem}
-              onBarClick={(label) => {
-                setDrillItem((prev) => (prev === label ? null : label));
-                setDrillGroup(null);
-              }}
-            />
-          ) : isRawMaterial || isChemical ? (
+          isRawMaterial || isChemical ? (
             /* Raw & Chemical: End vs Safety (Raw = tinggi penuh) */
             <EndVsSafetyTable
               rows={endVsSafetyByGroup}
@@ -2340,17 +2615,8 @@ export default function StockBarangPage({
                 compact
               />
             </div>
-          ) : isFinishing || isGeneral || isSpareparts ? (
-            <DistributionChart
-              data={pieByGroupScoped}
-              title="Komposisi by Group"
-              subtitle={`Proporsi nilai (${valLabel})`}
-              unit={valLabel}
-              slotId="chart-pie"
-              mergeOthers={true}
-            />
           ) : (
-            /* Raw Material: pie aging + filter Ton/Juta */
+            /* Raw Material / fallback: pie aging + filter Ton/Juta */
             <DistributionChart
               data={agingSummaryScoped
                 .filter((s) => s.value > 0)
@@ -2403,12 +2669,6 @@ export default function StockBarangPage({
               actions={compositionUnitToggle}
               mergeOthers={true}
             />
-          ) : isFinishing || isGeneral ? (
-            <BelowSafetyPanel
-              rows={belowSafetyItems}
-              qtyLabel={qtyLabel}
-              title="Items Below Safety Stock"
-            />
           ) : isRawMaterial ? (
             null
           ) : (
@@ -2425,25 +2685,12 @@ export default function StockBarangPage({
           )
         }
         bar={
-          /* TABEL detail bawah-kanan — Warehouse Capacity dihapus utk Raw Material */
+          /* TABEL detail bawah-kanan */
           isChemical ? (
             <BelowSafetyPanel
               rows={belowSafetyItems}
               qtyLabel={qtyLabel}
               title={`Below Safety · ${belowSafetyItems.length} item`}
-            />
-          ) : isFinishing || isGeneral ? (
-            <SafetyStockDetailTable rows={drillItems} qtyLabel={qtyLabel} />
-          ) : isSpareparts ? (
-            <AgingByGroupPanel
-              summary={agingSummaryScoped}
-              byGroup={agingByGroup}
-              config={agingCategoryConfig}
-              qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
-              overAgedValue={
-                agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
-              }
-              filterHint={drillGroup}
             />
           ) : isRawMaterial ? (
             <AgingByGroupPanel
@@ -3084,9 +3331,14 @@ function BelowSafetyPanel({ rows = [], qtyLabel, title }) {
 }
 
 // ── Safety stock detail: Nama · UOM · Unit · Safety · Gap ──
-function SafetyStockDetailTable({ rows = [], qtyLabel }) {
+function SafetyStockDetailTable({ rows = [], qtyLabel, title, groupName }) {
+  const displayTitle = title
+    ? title
+    : groupName
+      ? `End vs Safety Detail · ${groupName}`
+      : "End vs Safety Detail";
   return (
-    <ChartCard title="End vs Safety Detail" subtitle={`Nama · UOM · ${qtyLabel} · Gap · Status`}>
+    <ChartCard title={displayTitle} subtitle={`Nama · UOM · ${qtyLabel} · Gap · Status`}>
       <div className="overflow-auto max-h-full min-h-0">
         <table className="w-full text-[9px] sm:text-[10px]">
           <thead>

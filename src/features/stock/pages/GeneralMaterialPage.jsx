@@ -20,8 +20,8 @@ export default function GeneralMaterialPage() {
     <StockBarangPage
       title="General Material"
       tipe="A"
-      defaultUnit="ton"
-      showTop5={true}       // Top 5 by Group (mengganti daily trend di requirement)
+      defaultUnit="unit"
+      showTop5={true}
       showUsagePie={true}
       showDeptUsage={false}
     />
