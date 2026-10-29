@@ -1,0 +1,15 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  
+  # Jangan rewrite jika file atau direktori fisik memang ada
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+  
+  # Jangan rewrite request ke endpoint backend /api/
+  RewriteRule ^api/ - [L]
+
+  # Routing SPA: Arahkan seluruh rute React lainnya ke index.html
+  RewriteRule ^ index.html [L]
+</IfModule>

@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
-import { useDateRange } from "../../../shared/context/DateRangeContext";
-import { useChartType } from "../../../shared/context/ChartTypeContext";
-import { useTheme } from "../../../shared/context/ThemeContext";
-import { useAuth } from "../../../shared/context/AuthContext";
-import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
-import DataTable from "../../../shared/components/charts/DataTable";
-import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
-import { fetchDashboardSummary } from "../services/dashboardService";
+import { PageWrapper, ChartGrid } from "../components/PageLayout";
+import { useDateRange } from "../context/DateRangeContext";
+import { useChartType } from "../context/ChartTypeContext";
+import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/AuthContext";
+import { MovementChart, DistributionChart } from "../components/SwitchableChart";
+import DataTable from "../components/charts/DataTable";
+import { getGroupingSubtitle } from "../components/charts/chartUtils";
 
 import {
   Package,
@@ -32,6 +31,20 @@ function fmtLongDate(iso) {
   return `${parseInt(d, 10)} ${MONTHS_ID[parseInt(m, 10) - 1]} ${y}`;
 }
 
+async function fetchDashboardSummary({ startDate, endDate, signal }) {
+  const params = new URLSearchParams({
+    dari_tanggal: startDate,
+    sampai_tanggal: endDate,
+  });
+
+  const res = await fetch(`/api/v1/dashboard-summary?${params}`, { signal });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || err.error || `HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  return json.data || {};
+}
 
 export default function DashboardOverview() {
   const { theme } = useTheme();
@@ -71,11 +84,11 @@ export default function DashboardOverview() {
     ]);
   }, [registerPageFilters]);
 
-    // Register chart slots untuk Topbar Chart Type Switcher
+  // Register chart slots untuk Topbar Chart Type Switcher
   useEffect(() => {
     registerChartSlots?.([
-      { id: "chart-fg-dist", label: "Komposisi Stok FG", category: "pie",      defaultType: "pie" },
-      { id: "chart-in-out",  label: "Mutasi In vs Out",  category: "movement", defaultType: "bar" },
+      { id: "chart-fg-dist", label: "Komposisi Stok FG", category: "pie", defaultType: "pie" },
+      { id: "chart-in-out", label: "Mutasi In vs Out", category: "movement", defaultType: "bar" },
     ]);
   }, [registerChartSlots]);
 
@@ -157,7 +170,7 @@ export default function DashboardOverview() {
   }, [data.recentActivities]);
 
   const dateRangeSubtitle = `${fmtLongDate(startDate)} – ${fmtLongDate(endDate)}`;
-    const groupSubtitle = getGroupingSubtitle(chartGroupBy || "day", startDate, endDate);
+  const groupSubtitle = getGroupingSubtitle(chartGroupBy || "day", startDate, endDate);
 
   const chartInColor = theme === "dark" ? "#4ADE80" : "#11984B";
   const chartOutColor = theme === "dark" ? "#F87171" : "#EF4444";
@@ -210,7 +223,7 @@ export default function DashboardOverview() {
               <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px]" />
               {/* Badge strip */}
               <div className="absolute top-2 right-2 flex items-center gap-1 bg-amber-400 dark:bg-amber-500 text-white rounded-md px-1.5 py-0.5 shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                 <span className="text-[9px] font-bold tracking-wide uppercase leading-none">Maintenance</span>
               </div>
             </div>
@@ -338,21 +351,19 @@ export default function DashboardOverview() {
             <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
               <button
                 onClick={() => setQtyUnit("kg")}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${
-                  qtyUnit === "kg"
+                className={`px-2 py-1 cursor-pointer font-medium transition ${qtyUnit === "kg"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
                     : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
+                  }`}
               >
                 kg
               </button>
               <button
                 onClick={() => setQtyUnit("ton")}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${
-                  qtyUnit === "ton"
+                className={`px-2 py-1 cursor-pointer font-medium transition ${qtyUnit === "ton"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
                     : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
+                  }`}
               >
                 Ton
               </button>

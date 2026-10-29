@@ -12,6 +12,7 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://172.16.1.7:8080', // ganti 8080 sesuai port backend Go kamu
+        // target: 'http://localhost:8080', // ganti 8080 sesuai port backend Go kamu
         changeOrigin: true,
       },
     },

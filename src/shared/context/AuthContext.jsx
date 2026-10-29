@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { apiUrl } from "../config/api";
 
 const AuthContext = createContext(null);
 
@@ -234,7 +235,7 @@ export function AuthProvider({ children }) {
       }
 
       // ── Login normal melalui backend ──
-      const response = await fetch("/api/v1/auth/login", {
+      const response = await fetch(apiUrl("/api/v1/auth/login"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -19,6 +19,7 @@ import {
   Table2,
   Eye,
 } from "lucide-react";
+import { apiUrl } from "../config/api";
 
 function toIsoDate(v) {
   if (v == null || v === "") return "";
@@ -217,7 +218,7 @@ async function fetchStockBarang({ startDate, endDate, tipe, signal, force = fals
 
   if (force) {
     // Bersihkan cache backend jika user klik refresh manual
-    await fetch("/api/v1/cache/clear", { method: "POST" }).catch(() => { });
+    await fetch(apiUrl("/api/v1/cache/clear"), { method: "POST" }).catch(() => { });
   }
 
   const params = new URLSearchParams({
@@ -226,7 +227,7 @@ async function fetchStockBarang({ startDate, endDate, tipe, signal, force = fals
     ...(force ? { refresh: "true" } : {}),
   });
 
-  const res = await fetch(`/api/stock/${tipe}?${params}`, { signal });
+  const res = await fetch(apiUrl(`/api/stock/${tipe}?${params}`), { signal });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || err.error || `HTTP ${res.status}`);
