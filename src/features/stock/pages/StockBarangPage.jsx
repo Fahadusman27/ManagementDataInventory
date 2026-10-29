@@ -19,7 +19,7 @@ import {
   Table2,
   Eye,
 } from "lucide-react";
-import { apiUrl } from "../config/api";
+import { apiUrl } from "../../../config/api";
 
 function toIsoDate(v) {
   if (v == null || v === "") return "";

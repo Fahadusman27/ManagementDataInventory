@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { PageWrapper, ChartGrid } from "../components/PageLayout";
-import { useDateRange } from "../context/DateRangeContext";
-import { useChartType } from "../context/ChartTypeContext";
-import { useTheme } from "../context/ThemeContext";
-import { useAuth } from "../context/AuthContext";
-import { MovementChart, DistributionChart } from "../components/SwitchableChart";
-import DataTable from "../components/charts/DataTable";
-import { getGroupingSubtitle } from "../components/charts/chartUtils";
+import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
+import { useDateRange } from "../../../shared/context/DateRangeContext";
+import { useChartType } from "../../../shared/context/ChartTypeContext";
+import { useTheme } from "../../../shared/context/ThemeContext";
+import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
+import DataTable from "../../../shared/components/charts/DataTable";
+import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
+import { fetchDashboardSummary } from "../services/dashboardService";
 
 import {
   Package,
@@ -31,26 +31,9 @@ function fmtLongDate(iso) {
   return `${parseInt(d, 10)} ${MONTHS_ID[parseInt(m, 10) - 1]} ${y}`;
 }
 
-async function fetchDashboardSummary({ startDate, endDate, signal }) {
-  const params = new URLSearchParams({
-    dari_tanggal: startDate,
-    sampai_tanggal: endDate,
-  });
-
-  const res = await fetch(`/api/v1/dashboard-summary?${params}`, { signal });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || err.error || `HTTP ${res.status}`);
-  }
-  const json = await res.json();
-  return json.data || {};
-}
-
 export default function DashboardOverview() {
   const { theme } = useTheme();
   const { registerChartSlots } = useChartType();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
 
   const [data, setData] = useState({
     totalFgKg: 0,
@@ -216,18 +199,6 @@ export default function DashboardOverview() {
             color="amber"
             caption={`${data.rawMaterialRowTotal || 0} jenis item`}
           />
-          {/* ── Maintenance Ribbon — disembunyikan untuk admin ── */}
-          {!isAdmin && (
-            <div className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
-              {/* Dim overlay */}
-              <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-[1px]" />
-              {/* Badge strip */}
-              <div className="absolute top-2 right-2 flex items-center gap-1 bg-amber-400 dark:bg-amber-500 text-white rounded-md px-1.5 py-0.5 shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                <span className="text-[9px] font-bold tracking-wide uppercase leading-none">Maintenance</span>
-              </div>
-            </div>
-          )}
         </div>
         <KPICard
           title="Total In (Masuk)"

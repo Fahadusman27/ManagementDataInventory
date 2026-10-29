@@ -7,7 +7,7 @@ import { useDateRange } from "../../../shared/context/DateRangeContext";
 import { useChartType } from "../../../shared/context/ChartTypeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
-import { apiUrl } from "../config/api";
+import { apiUrl } from "../../../config/api";
 
 // ── Helpers ────────────────────────────────────────────────
 const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];

@@ -12,7 +12,7 @@ import {
   Lock,
 } from "lucide-react";
 
-// Pages that are active untuk role PPIC. Finishing Material, General Material, dan Spareparts ditutup (maintenance).
+// Seluruh halaman aktif untuk navigasi PPIC dan Admin
 const ACTIVE_PAGES = new Set([
   "dashboard",
   "fg-roll",
@@ -20,6 +20,9 @@ const ACTIVE_PAGES = new Set([
   "raw-material",
   "chemical",
   "fuel",
+  "finishing-material",
+  "general-material",
+  "spareparts",
 ]);
 
 const NAV_ITEMS = [

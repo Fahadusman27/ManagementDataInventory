@@ -1,3 +1,5 @@
+import { apiUrl } from "../../../config/api";
+
 /**
  * Dashboard Service
  * Mengambil ringkasan metrik analitik overview dari backend Go API
@@ -8,7 +10,7 @@ export async function fetchDashboardSummary({ startDate, endDate, signal } = {})
   if (startDate) params.set("dari_tanggal", startDate);
   if (endDate) params.set("sampai_tanggal", endDate);
 
-  const url = `/api/v1/dashboard-summary${params.toString() ? `?${params.toString()}` : ""}`;
+  const url = apiUrl(`/api/v1/dashboard-summary${params.toString() ? `?${params.toString()}` : ""}`);
   const response = await fetch(url, { signal });
 
   if (!response.ok) {
