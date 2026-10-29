@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { PageWrapper, ChartGrid } from "../components/PageLayout";
-import { useDateRange } from "../context/DateRangeContext";
-import { useChartType } from "../context/ChartTypeContext";
-import { useTheme } from "../context/ThemeContext";
-import { useAuth } from "../context/AuthContext";
-import { MovementChart, DistributionChart } from "../components/SwitchableChart";
-import DataTable from "../components/charts/DataTable";
-import { getGroupingSubtitle } from "../components/charts/chartUtils";
+import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
+import { useDateRange } from "../../../shared/context/DateRangeContext";
+import { useChartType } from "../../../shared/context/ChartTypeContext";
+import { useTheme } from "../../../shared/context/ThemeContext";
+import { useAuth } from "../../../shared/context/AuthContext";
+import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
+import DataTable from "../../../shared/components/charts/DataTable";
+import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
+import { fetchDashboardSummary } from "../services/dashboardService";
 
 import {
   Package,

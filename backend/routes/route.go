@@ -47,7 +47,7 @@ func InitRouter(
 	})
 
 	// 3. Endpoint kompatibilitas frontend: GET /api/stock/{type}
-	r.Route("/api/stock", func(sub chi.Router) {
+	r.Route("/api", func(sub chi.Router) {
 		RegisterStockRoutes(sub, stockSvc, dashSvc)
 	})
 
