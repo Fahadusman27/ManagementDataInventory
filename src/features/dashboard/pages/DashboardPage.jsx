@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { PageWrapper, ChartGrid } from "../components/PageLayout";
-import { useDateRange } from "../context/DateRangeContext";
-import { useChartType } from "../context/ChartTypeContext";
-import { useTheme } from "../context/ThemeContext";
-import { useAuth } from "../context/AuthContext";
-import { MovementChart, DistributionChart } from "../components/SwitchableChart";
-import DataTable from "../components/charts/DataTable";
-import { getGroupingSubtitle } from "../components/charts/chartUtils";
+import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
+import { useDateRange } from "../../../shared/context/DateRangeContext";
+import { useChartType } from "../../../shared/context/ChartTypeContext";
+import { useTheme } from "../../../shared/context/ThemeContext";
+import { useAuth } from "../../../shared/context/AuthContext";
+import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
+import DataTable from "../../../shared/components/charts/DataTable";
+import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
+import { fetchDashboardSummary } from "../services/dashboardService";
 
 import {
   Package,
@@ -29,21 +30,6 @@ function fmtLongDate(iso) {
   if (!iso) return "–";
   const [y, m, d] = iso.split("-");
   return `${parseInt(d, 10)} ${MONTHS_ID[parseInt(m, 10) - 1]} ${y}`;
-}
-
-async function fetchDashboardSummary({ startDate, endDate, signal }) {
-  const params = new URLSearchParams({
-    dari_tanggal: startDate,
-    sampai_tanggal: endDate,
-  });
-
-  const res = await fetch(`/api/v1/dashboard-summary?${params}`, { signal });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || err.error || `HTTP ${res.status}`);
-  }
-  const json = await res.json();
-  return json.data || {};
 }
 
 export default function DashboardOverview() {
