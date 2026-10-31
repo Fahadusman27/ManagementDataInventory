@@ -257,10 +257,10 @@ export function MovementChart({
   // Week / Month biasanya sedikit → tampil semua
   const xInterval =
     n <= 16 ? 0 :
-    n <= 31 ? 0 :
-    n <= 45 ? 1 :
-    n <= 62 ? 2 :
-    3;
+      n <= 31 ? 0 :
+        n <= 45 ? 1 :
+          n <= 62 ? 2 :
+            3;
 
   const axisProps = {
     tick: <CustomDateTick theme={theme} dataLength={n} />,
@@ -620,10 +620,10 @@ export function TrendChart({
   // Week / Month biasanya sedikit → tampil semua
   const xInterval =
     n <= 16 ? 0 :
-    n <= 31 ? 0 :
-    n <= 45 ? 1 :
-    n <= 62 ? 2 :
-    3;
+      n <= 31 ? 0 :
+        n <= 45 ? 1 :
+          n <= 62 ? 2 :
+            3;
 
   const axisProps = {
     tick: <CustomDateTick theme={theme} dataLength={n} />,
@@ -738,8 +738,28 @@ function fmtCompVal(v, unit) {
 }
 
 /** Label di dalam slice dinonaktifkan — keterangan persen tidak diperlukan */
-function InnerPctLabel() {
-  return null;
+function InnerPctLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }) {
+  // Satu angka persen di dalam slice (hindari dua angka / label ganda)
+  if (percent == null || percent < 0.04) return null; // sembunyikan slice < 4%
+  const RADIAN = Math.PI / 180;
+  const radius = innerRadius + (outerRadius - innerRadius) * 0.55;
+  const x = cx + radius * Math.cos(-midAngle * RADIAN);
+  const y = cy + radius * Math.sin(-midAngle * RADIAN);
+  const pct = Math.round(percent * 100);
+  return (
+    <text
+      x={x}
+      y={y}
+      fill="#fff"
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={9}
+      fontWeight={700}
+      style={{ textShadow: "0 1px 2px rgba(0,0,0,0.35)" }}
+    >
+      {pct}%
+    </text>
+  );
 }
 
 /**
@@ -759,12 +779,14 @@ function limitCompositionRows(data, maxItems = 5) {
 /**
  * Panel keterangan tetap (max 6 baris) — tanpa scroll, nama lengkap + nilai (tanpa %)
  */
-function CompositionRankPanel({ data, colors }) {
+function CompositionRankPanel({ data, colors, total: totalProp }) {
   if (!data?.length) return null;
+  const total = totalProp ?? data.reduce((s, r) => s + (Number(r.value) || 0), 0);
   return (
     <div className="flex flex-col justify-center gap-0.5 min-w-0 w-full sm:w-[48%] sm:max-w-[220px] flex-shrink-0">
       {data.map((row, i) => {
         const value = Number(row.value) || 0;
+        const pct = total > 0 ? Math.round((value / total) * 100) : 0;
         return (
           <div
             key={`${row.name}-${i}`}
@@ -772,13 +794,16 @@ function CompositionRankPanel({ data, colors }) {
           >
             <span
               className="w-2 h-2 rounded-full flex-shrink-0"
-              style={{ background: colors[i % colors.length] }}
+              style={{ background: row.color || colors[i % colors.length] }}
             />
             <span
               className="flex-1 min-w-0 truncate font-medium text-slate-700 dark:text-[#E2E8F0]"
               title={row.name}
             >
               {row.name}
+            </span>
+            <span className="tabular-nums font-bold text-slate-500 dark:text-[#94A3B8] flex-shrink-0 w-8 text-right">
+              {pct}%
             </span>
             <span className="tabular-nums font-bold text-slate-800 dark:text-[#F8FAFC] flex-shrink-0">
               {fmtCompVal(value, null)}
@@ -913,8 +938,8 @@ export function DistributionChart({
           labelLine={false}
           label={<InnerPctLabel />}
         >
-          {sorted.map((_, i) => (
-            <Cell key={i} fill={colors[i % colors.length]} stroke="transparent" />
+          {sorted.map((d, i) => (
+            <Cell key={i} fill={d.color || colors[i % colors.length]} stroke="transparent" />
           ))}
         </Pie>
         <Tooltip content={<CompositionTooltip unit={unit} total={total} />} />
@@ -951,7 +976,7 @@ export function DistributionChart({
           <div className="flex-1 min-w-0" style={{ height: Math.max(height, 160), minHeight: Math.max(height, 160) }}>
             <ResponsiveContainer width="100%" height={Math.max(height, 160)}>{renderChart()}</ResponsiveContainer>
           </div>
-          <CompositionRankPanel data={sorted} colors={colors} unit={unit} total={total} />
+          <CompositionRankPanel data={sorted} colors={colors} total={total} />
         </div>
       ) : type === "table" ? (
         renderChart()
@@ -1084,15 +1109,14 @@ export function RankingChart({
 
   const utilBadge = showCapacity ? (
     <span
-      className={`inline-flex items-center justify-center px-2 sm:px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wide shadow-xs ${
-        utilStatus === "over"
+      className={`inline-flex items-center justify-center px-2 sm:px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wide shadow-xs ${utilStatus === "over"
           ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800"
           : utilStatus === "warn"
             ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800"
             : utilStatus === "ok"
               ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
               : "bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-[#94A3B8] border-slate-200 dark:border-[#334155]"
-      }`}
+        }`}
       title="Utilisasi kapasitas gudang"
     >
       Utils {Math.round(avgUtil)}%
@@ -1127,15 +1151,14 @@ export function RankingChart({
         <div className="flex justify-between gap-3 text-xs">
           <span className="text-slate-500 dark:text-[#94A3B8]">Utilisasi</span>
           <span
-            className={`font-bold tabular-nums ${
-              (row.utilPct || 0) >= 100
+            className={`font-bold tabular-nums ${(row.utilPct || 0) >= 100
                 ? "text-red-500"
                 : (row.utilPct || 0) >= 90
                   ? "text-amber-500"
                   : (row.utilPct || 0) >= 80
                     ? "text-sky-500"
                     : "text-emerald-600 dark:text-emerald-400"
-            }`}
+              }`}
           >
             {Math.round(row.utilPct || 0)}%
           </span>

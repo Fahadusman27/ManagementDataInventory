@@ -54,6 +54,9 @@ export default function DataTable({
   const [filterVals, setFilterVals] = useState({});
   const [clientPage, setClientPage] = useState(1);
   const [clientPageSize, setClientPageSize] = useState(defaultPageSize || 25);
+  // Sort: default number/bar columns dari terbesar → terkecil
+  const [sortKey, setSortKey] = useState(null);
+  const [sortDir, setSortDir] = useState("desc"); // desc = besar → kecil
 
   // Sync clientPageSize if defaultPageSize changes
   useEffect(() => {
@@ -208,6 +211,35 @@ export default function DataTable({
     });
   }, [serverSide, data, selectedColumn, selectedValue, search, effectiveSearchKeys, filters, filterVals]);
 
+  // ── Sort: default terbesar → terkecil untuk kolom angka ───
+  const sortedRows = useMemo(() => {
+    if (serverSide) return filteredRows;
+    const rows = [...filteredRows];
+    const key = sortKey;
+    if (!key) {
+      // default: kolom number/bar pertama desc
+      const numCol = (columns || []).find((c) => c.type === "number" || c.type === "bar");
+      if (!numCol) return rows;
+      const k = numCol.key;
+      return rows.sort((a, b) => {
+        const va = Number(a[k]) || 0;
+        const vb = Number(b[k]) || 0;
+        return vb - va; // besar → kecil
+      });
+    }
+    const col = (columns || []).find((c) => c.key === key);
+    const isNum = col && (col.type === "number" || col.type === "bar" || col.type === "custom");
+    const dir = sortDir === "asc" ? 1 : -1;
+    return rows.sort((a, b) => {
+      const va = a[key];
+      const vb = b[key];
+      if (isNum || (typeof va === "number" && typeof vb === "number")) {
+        return ((Number(va) || 0) - (Number(vb) || 0)) * dir;
+      }
+      return String(va ?? "").localeCompare(String(vb ?? ""), "id-ID", { numeric: true }) * dir;
+    });
+  }, [serverSide, filteredRows, sortKey, sortDir, columns]);
+
   // ── Auto-calc max for bar columns (client-side only) ───────
   const computedMax = useMemo(() => {
     const maxMap = { ...maxValues };
@@ -226,7 +258,7 @@ export default function DataTable({
 
   // ── Pagination calculations ────────────────────────────────
   const activePageSize = pageSize || (serverSide ? defaultPageSize : clientPageSize);
-  const totalRowsCount = serverSide ? totalRows : filteredRows.length;
+  const totalRowsCount = serverSide ? totalRows : sortedRows.length;
   const totalPagesCount = serverSide
     ? Math.max(1, totalPages)
     : Math.max(1, Math.ceil(totalRowsCount / activePageSize));
@@ -239,8 +271,8 @@ export default function DataTable({
   const displayRows = serverSide
     ? data
     : paginate
-      ? filteredRows.slice((currentPageNum - 1) * activePageSize, currentPageNum * activePageSize)
-      : filteredRows;
+      ? sortedRows.slice((currentPageNum - 1) * activePageSize, currentPageNum * activePageSize)
+      : sortedRows;
 
   const fromRow =
     totalRowsCount === 0
@@ -314,11 +346,10 @@ export default function DataTable({
               setClientPage(1);
             }}
             disabled={selectedColumn === "ALL"}
-            className={`max-w-[130px] sm:max-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] text-[11px] focus:outline-hidden focus:ring-2 focus:ring-brand-blue/40 truncate shadow-2xs ${
-              selectedColumn === "ALL"
+            className={`max-w-[130px] sm:max-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] text-[11px] focus:outline-hidden focus:ring-2 focus:ring-brand-blue/40 truncate shadow-2xs ${selectedColumn === "ALL"
                 ? "opacity-50 cursor-not-allowed text-slate-400 dark:text-slate-500 font-normal"
                 : "cursor-pointer text-slate-800 dark:text-[#F8FAFC] font-semibold"
-            }`}
+              }`}
             title={
               selectedColumn === "ALL"
                 ? "Pilih kolom terlebih dahulu untuk memilih nilai"
@@ -432,22 +463,46 @@ export default function DataTable({
         <table className="w-full text-left border-collapse text-[11px] md:text-sm">
           <thead>
             <tr>
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  className={`sticky top-0 z-10 px-3.5 sm:px-4 py-2.5 sm:py-3 bg-slate-50/95 dark:bg-[#1E293B]/95 backdrop-blur-xs font-bold text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#334155] select-none whitespace-nowrap ${
-                    col.align === "left"
-                      ? "text-left"
-                      : col.align === "center"
+              {columns.map((col) => {
+                const isSorted = sortKey === col.key;
+                const isNumCol = col.type === "number" || col.type === "bar" || col.type === "custom";
+                const alignCls =
+                  col.align === "left"
+                    ? "text-left"
+                    : col.align === "center"
                       ? "text-center"
-                      : col.align === "right" || (!col.align && (col.type === "number" || col.type === "bar" || col.type === "custom"))
-                      ? "text-right"
-                      : "text-left"
-                  }`}
-                >
-                  {col.label}
-                </th>
-              ))}
+                      : col.align === "right" || (!col.align && isNumCol)
+                        ? "text-right"
+                        : "text-left";
+                return (
+                  <th
+                    key={col.key}
+                    onClick={() => {
+                      if (serverSide) return;
+                      if (sortKey === col.key) {
+                        setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+                      } else {
+                        setSortKey(col.key);
+                        // angka default besar → kecil
+                        setSortDir(isNumCol ? "desc" : "asc");
+                      }
+                      setClientPage(1);
+                    }}
+                    className={`sticky top-0 z-10 px-3.5 sm:px-4 py-2.5 sm:py-3 bg-slate-50/95 dark:bg-[#1E293B]/95 backdrop-blur-xs font-bold text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#334155] select-none whitespace-nowrap ${alignCls} ${serverSide ? "" : "cursor-pointer hover:text-brand-blue dark:hover:text-brand-blue-dark"
+                      }`}
+                    title={serverSide ? col.label : `Urutkan ${col.label}`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      {col.label}
+                      {isSorted && (
+                        <span className="text-brand-blue dark:text-brand-blue-dark text-[9px]">
+                          {sortDir === "desc" ? "↓" : "↑"}
+                        </span>
+                      )}
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-[#334155]">
@@ -464,9 +519,8 @@ export default function DataTable({
               displayRows.map((row, ri) => (
                 <tr
                   key={row.id ?? ri}
-                  className={`hover:bg-brand-blue/5 dark:hover:bg-brand-blue-dark/10 transition-colors ${
-                    ri % 2 !== 0 ? "bg-slate-50/50 dark:bg-[#12181F]/30" : "bg-transparent"
-                  }`}
+                  className={`hover:bg-brand-blue/5 dark:hover:bg-brand-blue-dark/10 transition-colors ${ri % 2 !== 0 ? "bg-slate-50/50 dark:bg-[#12181F]/30" : "bg-transparent"
+                    }`}
                 >
                   {columns.map((col) => {
                     const val = row[col.key];
@@ -480,21 +534,20 @@ export default function DataTable({
                     return (
                       <td
                         key={col.key}
-                        className={`px-3.5 sm:px-4 py-2.5 sm:py-3 align-middle whitespace-nowrap ${
-                          col.align === "left"
+                        className={`px-3.5 sm:px-4 py-2.5 sm:py-3 align-middle whitespace-nowrap ${col.align === "left"
                             ? "text-left font-medium text-slate-800 dark:text-[#F8FAFC]"
                             : col.align === "center"
-                            ? "text-center font-medium text-slate-800 dark:text-[#F8FAFC]"
-                            : col.align === "right" || (!col.align && (col.type === "number" || col.type === "bar" || col.type === "custom"))
-                            ? "text-right font-bold text-slate-800 dark:text-[#F8FAFC] tabular-nums"
-                            : col.type === "code"
-                            ? "font-mono font-semibold text-brand-blue dark:text-brand-blue-dark text-xs"
-                            : col.type === "muted"
-                            ? "text-slate-500 dark:text-[#94A3B8]"
-                            : col.type === "faint"
-                            ? "text-slate-400 dark:text-slate-500 text-xs"
-                            : "text-slate-800 dark:text-[#F8FAFC] font-medium"
-                        }`}
+                              ? "text-center font-medium text-slate-800 dark:text-[#F8FAFC]"
+                              : col.align === "right" || (!col.align && (col.type === "number" || col.type === "bar" || col.type === "custom"))
+                                ? "text-right font-bold text-slate-800 dark:text-[#F8FAFC] tabular-nums"
+                                : col.type === "code"
+                                  ? "font-mono font-semibold text-brand-blue dark:text-brand-blue-dark text-xs"
+                                  : col.type === "muted"
+                                    ? "text-slate-500 dark:text-[#94A3B8]"
+                                    : col.type === "faint"
+                                      ? "text-slate-400 dark:text-slate-500 text-xs"
+                                      : "text-slate-800 dark:text-[#F8FAFC] font-medium"
+                          }`}
                         style={col.style}
                       >
                         {col.type === "badge" ? (
@@ -647,10 +700,9 @@ function PagBtn({ children, onClick, disabled, active, title }) {
       disabled={disabled}
       title={title}
       className={`min-w-[28px] h-7 flex items-center justify-center rounded-lg text-[10px] font-semibold transition-all cursor-pointer select-none
-        ${
-          active
-            ? "bg-brand-blue dark:bg-brand-blue-dark text-white shadow-xs"
-            : disabled
+        ${active
+          ? "bg-brand-blue dark:bg-brand-blue-dark text-white shadow-xs"
+          : disabled
             ? "text-slate-300 dark:text-slate-600 cursor-not-allowed"
             : "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-[#F8FAFC]"
         }`}
