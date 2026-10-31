@@ -3,6 +3,7 @@ import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
 import { useDateRange } from "../../../shared/context/DateRangeContext";
 import { useChartType } from "../../../shared/context/ChartTypeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
+import { useAuth } from "../../../shared/context/AuthContext";
 import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
 import DataTable from "../../../shared/components/charts/DataTable";
 import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
@@ -323,8 +324,8 @@ export default function DashboardOverview() {
               <button
                 onClick={() => setQtyUnit("kg")}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${qtyUnit === "kg"
-                    ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                    : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                  : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
               >
                 kg
@@ -332,8 +333,8 @@ export default function DashboardOverview() {
               <button
                 onClick={() => setQtyUnit("ton")}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${qtyUnit === "ton"
-                    ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                    : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                  : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
               >
                 Ton

@@ -242,7 +242,7 @@ async function fetchStockBarang({ startDate, endDate, tipe, signal, force = fals
     ...(force ? { refresh: "true" } : {}),
   });
 
-  const res = await fetch(apiUrl(`/api/stock/${tipe}?${params}`), { signal });
+  const res = await fetch(apiUrl(`/api/v1/stock/${tipe}?${params}`), { signal });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || err.error || `HTTP ${res.status}`);
