@@ -7,7 +7,7 @@ import {
   BarChart, Bar, Cell, LineChart, Line, AreaChart, Area,
   ComposedChart, PieChart, Pie,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  ReferenceLine,
+  ReferenceLine, LabelList,
 } from "recharts";
 import { AlertTriangle } from "lucide-react";
 import { CHART_COLORS, fmtShort, CustomDateTick, aggregateByGrouping } from "./charts/chartUtils";
@@ -155,7 +155,7 @@ function RankingTableView({ data, colors, valueLabel = "Nilai", total: totalProp
                 <td className="px-2 sm:px-3 py-1.5">
                   <div className="flex items-center gap-1.5">
                     <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: colors[i % colors.length] }} />
+                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: row.color || colors[i % colors.length] }} />
                     </div>
                     <span className="text-slate-500 dark:text-[#94A3B8] w-9 text-right tabular-nums text-[10px]">{pct}%</span>
                   </div>
@@ -905,7 +905,7 @@ export function DistributionChart({
           <YAxis tickFormatter={fmtShort} {...axisProps} width={36} />
           <Tooltip content={<CompositionTooltip unit={unit} total={total} />} cursor={{ fill: cursorFill }} />
           <Bar dataKey="value" name={unit || "Nilai"} radius={[3, 3, 0, 0]}>
-            {sorted.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
+            {sorted.map((d, i) => <Cell key={i} fill={d.color || colors[i % colors.length]} />)}
           </Bar>
         </BarChart>
       );
@@ -918,7 +918,7 @@ export function DistributionChart({
           <YAxis dataKey="name" type="category" {...axisProps} width={78} tick={{ fontSize: 8 }} />
           <Tooltip content={<CompositionTooltip unit={unit} total={total} />} cursor={{ fill: cursorFill }} />
           <Bar dataKey="value" name={unit || "Nilai"} radius={[0, 3, 3, 0]}>
-            {sorted.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
+            {sorted.map((d, i) => <Cell key={i} fill={d.color || colors[i % colors.length]} />)}
           </Bar>
         </BarChart>
       );
@@ -1181,7 +1181,13 @@ export function RankingChart({
           {hasCapacity && (
             <Bar dataKey="capacityBar" name="Kapasitas" fill={theme === "dark" ? "#334155" : "#E2E8F0"} radius={[3, 3, 0, 0]} />
           )}
+          {threshold != null && (
+            <ReferenceLine y={threshold} stroke="#EF4444" strokeDasharray="3 3" label={{ value: `${thresholdLabel}: ${fmtShort(threshold)}`, fill: "#EF4444", fontSize: 8, position: "top" }} />
+          )}
           <Bar dataKey="value" name={valueLabel} radius={[3, 3, 0, 0]}>
+            {showDataLabels && (
+              <LabelList dataKey="value" position="top" formatter={fmtShort} fill={theme === "dark" ? "#94A3B8" : "#64748B"} fontSize={8} />
+            )}
             {sorted.map((row, i) => {
               const u = row.utilPct;
               let fill = colors[i % colors.length];

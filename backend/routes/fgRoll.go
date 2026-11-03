@@ -74,12 +74,43 @@ func RegisterFGRollRoutes(r chi.Router, fgRollSvc service.FGRollService, dashSvc
 			return
 		}
 
+		const FGRollCapacityTon = 5000.0
+		const FGRollCapacityRpJt = 25000.0
+		var totalEndKg float64
+		var totalEndRp float64
+		for _, row := range data {
+			totalEndKg += row.EndStock.Float64
+			totalEndRp += row.EndStockRp.Float64
+		}
+		totalEndTon := totalEndKg / 1000.0
+		totalEndRpJt := totalEndRp / 1_000_000.0
+		utilPct := 0.0
+		if FGRollCapacityTon > 0 {
+			utilPct = (totalEndTon / FGRollCapacityTon) * 100.0
+		}
+		status := "Normal"
+		if utilPct >= 100 {
+			status = "Overcapacity"
+		} else if utilPct >= 90 {
+			status = "Warning"
+		}
+		warehouseUtil := map[string]interface{}{
+			"tipe":             "FG Roll",
+			"maxCapacityTon":   FGRollCapacityTon,
+			"maxCapacityRpJt":  FGRollCapacityRpJt,
+			"totalEndStockTon": totalEndTon,
+			"totalEndStockRp":  totalEndRpJt,
+			"utilizationPct":   utilPct,
+			"status":           status,
+		}
+
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"status":     "success",
-			"total":      len(data),
-			"startDate":  start.Format("2006-01-02"),
-			"endDate":    end.Format("2006-01-02"),
-			"data":       data,
+			"status":        "success",
+			"total":         len(data),
+			"startDate":     start.Format("2006-01-02"),
+			"endDate":       end.Format("2006-01-02"),
+			"warehouseUtil": warehouseUtil,
+			"data":          data,
 		})
 	})
 

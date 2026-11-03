@@ -1426,7 +1426,10 @@ export default function FGRollPage() {
             <div className="min-w-0 min-h-0">
               <RankingChart
                 data={locationData}
-                title="Komposisi by Location"
+                title="Komposisi by Location · Warehouse Util."
+                showDataLabels={true}
+                threshold={compositionUnit === "juta" ? 25000 : 5000}
+                thresholdLabel="Max. Kapasitas"
                 subtitle={
                   compositionUnit === "juta"
                     ? "End stock per lokasi (Juta Rp)"

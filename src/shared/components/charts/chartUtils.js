@@ -40,6 +40,112 @@ export const GUDANG_COLORS = {
   "GDG-C": "#f97316",
 };
 
+/**
+ * Palet warna material/item terkurasi (High contrast, modern, accessible)
+ */
+export const CHEMICAL_PALETTE = [
+  "#2563EB", // Blue 600
+  "#059669", // Emerald 600
+  "#D97706", // Amber 600
+  "#7C3AED", // Violet 600
+  "#DC2626", // Red 600
+  "#0891B2", // Cyan 600
+  "#DB2777", // Pink 600
+  "#4F46E5", // Indigo 600
+  "#16A34A", // Green 600
+  "#EA580C", // Orange 600
+  "#9333EA", // Purple 600
+  "#0D9488", // Teal 600
+  "#E11D48", // Rose 600
+  "#0284C7", // Sky 600
+  "#65A30D", // Lime 600
+  "#475569", // Slate 600
+];
+
+/**
+ * Hash string deterministik untuk mapping ID / nama item ke integer
+ */
+export function hashString(str = "") {
+  let hash = 0;
+  const s = String(str || "").trim();
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash << 5) - hash + s.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+/**
+ * Fallback warna HSL dinamis dengan Golden Ratio Hue Distribution
+ */
+export function generateFallbackHSL(hash) {
+  const goldenRatio = 0.618033988749895;
+  const hue = Math.floor(((hash * goldenRatio) % 1) * 360);
+  return `hsl(${hue}, 68%, 48%)`;
+}
+
+/**
+ * Mengambil warna deterministik konsisten berdasarkan key item (kodebrng / nama / lokasi)
+ * Menjamin key yang sama akan selalu menghasilkan warna yang sama di chart manapun.
+ */
+export function getItemColor(key, palette = CHEMICAL_PALETTE) {
+  if (!key && key !== 0) return "#94A3B8";
+  const strKey = String(key).trim();
+  const hash = hashString(strKey);
+  return palette[hash % palette.length];
+}
+
+/**
+ * React Hook untuk menghasilkan color map sinkron lintas beberapa dataset sekaligus
+ */
+export function useItemColorMap(datasets = [], keyField = "kodebrng", palette = CHEMICAL_PALETTE) {
+  return React.useMemo(() => {
+    const uniqueKeys = new Set();
+    datasets.forEach((dataset) => {
+      if (Array.isArray(dataset)) {
+        dataset.forEach((item) => {
+          if (item) {
+            const val =
+              item[keyField] ??
+              item.kodebrng ??
+              item.kdbrg ??
+              item.itemid ??
+              item.name ??
+              item.label;
+            if (val) uniqueKeys.add(String(val).trim());
+          }
+        });
+      }
+    });
+
+    const sortedKeys = Array.from(uniqueKeys).sort();
+    const map = new Map();
+
+    sortedKeys.forEach((key, index) => {
+      if (index < palette.length) {
+        map.set(key, palette[index % palette.length]);
+      } else {
+        const hash = hashString(key);
+        map.set(key, generateFallbackHSL(hash));
+      }
+    });
+
+    const getColor = (key) => {
+      const cleanKey = String(key || "").trim();
+      if (map.has(cleanKey)) return map.get(cleanKey);
+      const fallbackHash = hashString(cleanKey);
+      return palette[fallbackHash % palette.length];
+    };
+
+    return {
+      getColor,
+      colorMap: Object.fromEntries(map),
+      registeredKeys: sortedKeys,
+    };
+  }, [datasets, keyField, palette]);
+}
+
+
 /** Format angka ribuan */
 export const fmt = (n) =>
   typeof n === "number"

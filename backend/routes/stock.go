@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -91,17 +92,76 @@ func RegisterStockRoutes(r chi.Router, stockSvc service.StockService, dashSvc se
 			w.Header().Set("X-Cache", "MISS")
 		}
 
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		// 1. Warehouse Util & Max Capacity untuk Raw Material (Tipe B)
+		var warehouseUtil map[string]interface{}
+		if tipe == "B" {
+			const RMCapacityTon = 24500.0
+			var totalEndStockTon float64
+			for _, row := range result.Data {
+				if v, ok := row["EndStock_Unit"]; ok && v != nil {
+					totalEndStockTon += toFloatVal(v)
+				} else if v, ok := row["EndStock"]; ok && v != nil {
+					totalEndStockTon += toFloatVal(v)
+				}
+			}
+			utilPct := 0.0
+			if RMCapacityTon > 0 {
+				utilPct = (totalEndStockTon / RMCapacityTon) * 100.0
+			}
+			status := "Normal"
+			if utilPct >= 100 {
+				status = "Overcapacity"
+			} else if utilPct >= 90 {
+				status = "Warning"
+			}
+			warehouseUtil = map[string]interface{}{
+				"tipe":           "B",
+				"category":       "Raw Material",
+				"maxCapacityTon": RMCapacityTon,
+				"totalEndStock":  totalEndStockTon,
+				"utilizationPct": utilPct,
+				"status":         status,
+			}
+		}
+
+		// 2. Filter Item Expired untuk Chemical (Tipe K)
+		var expiredItems []map[string]interface{}
+		if tipe == "K" {
+			for _, row := range result.Data {
+				st := strings.ToLower(toStrVal(row["ExpiredStatus"]))
+				sisa := toFloatVal(row["SisaHari"])
+				if strings.Contains(st, "expired") || (sisa <= 0 && row["SisaHari"] != nil) {
+					expiredItems = append(expiredItems, row)
+				}
+			}
+		}
+
+		// Opsi query ?expired_only=true untuk Chemical
+		responseData := result.Data
+		if r.URL.Query().Get("expired_only") == "true" && tipe == "K" {
+			responseData = expiredItems
+		}
+
+		resp := map[string]interface{}{
 			"status":            "success",
 			"type":              result.Type,
 			"categoryName":      result.CategoryName,
 			"startDate":         result.StartDate,
 			"endDate":           result.EndDate,
-			"total":             result.Total,
+			"total":             len(responseData),
 			"columns":           result.Columns,
-			"data":              result.Data,
+			"data":              responseData,
 			"overOneYearAlerts": result.OverOneYearAlerts,
-		})
+		}
+		if warehouseUtil != nil {
+			resp["warehouseUtil"] = warehouseUtil
+		}
+		if tipe == "K" {
+			resp["expiredCount"] = len(expiredItems)
+			resp["expiredItems"] = expiredItems
+		}
+
+		json.NewEncoder(w).Encode(resp)
 	}
 
 	// Handler GET /stock-harian
@@ -161,4 +221,41 @@ func RegisterStockRoutes(r chi.Router, stockSvc service.StockService, dashSvc se
 
 	r.Get("/stock/{type}", handleGetStockByType)
 	r.Get("/stock-harian", handleGetStockHarian)
+}
+
+func toFloatVal(val interface{}) float64 {
+	if val == nil {
+		return 0
+	}
+	switch v := val.(type) {
+	case float64:
+		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case []byte:
+		f, _ := strconv.ParseFloat(string(v), 64)
+		return f
+	case string:
+		f, _ := strconv.ParseFloat(v, 64)
+		return f
+	default:
+		f, _ := strconv.ParseFloat(fmt.Sprint(v), 64)
+		return f
+	}
+}
+
+func toStrVal(val interface{}) string {
+	if val == nil {
+		return ""
+	}
+	switch v := val.(type) {
+	case []byte:
+		return string(v)
+	default:
+		return fmt.Sprint(v)
+	}
 }

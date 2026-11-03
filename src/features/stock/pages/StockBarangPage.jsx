@@ -7,6 +7,7 @@ import {
 } from "../../../shared/components/SwitchableChart";
 import DataTable from "../../../shared/components/charts/DataTable";
 import ChartCard from "../../../shared/components/charts/ChartCard";
+import { getItemColor } from "../../../shared/components/charts/chartUtils";
 import GroupFilter, { GroupEmptyState } from "../../../shared/components/GroupFilter";
 import { matchGroup } from "../../../shared/data/groupingConfig";
 import { useDateRange } from "../../../shared/context/DateRangeContext";
@@ -303,6 +304,8 @@ export default function StockBarangPage({
   const [filterUnsafeOnly, setFilterUnsafeOnly] = useState(false);
   const [filterSafeOnly, setFilterSafeOnly] = useState(false);
   const [rmViewTab, setRmViewTab] = useState("charts"); // Raw Material: charts | table | all
+  const [agingFilter, setAgingFilter] = useState("ALL");
+  const [expiryFilter, setExpiryFilter] = useState("ALL");
   const { presentMode } = usePresentation();
   // Aging unit: "ton" | "juta" — P / A / S default ke Rupiah
   const [agingUnit, setAgingUnit] = useState(
@@ -658,9 +661,20 @@ export default function StockBarangPage({
           }
         }
       }
+      if (agingFilter !== "ALL") {
+        const v = Number(r.raw?.[agingFilter] ?? r[agingFilter]) || 0;
+        if (v <= 0) return false;
+      }
+      if (expiryFilter !== "ALL") {
+        const status = String(r.expiredStatus || r.ExpiredStatus || r.raw?.ExpiredStatus || "").toLowerCase();
+        if (expiryFilter === "Expired" && !isExpiredStatus(status)) return false;
+        if (expiryFilter === "<=30 d" && !(status.includes("<=30") || status.includes("≤30") || status.includes("30 d") || status.includes("30d"))) return false;
+        if (expiryFilter === "31-90 d" && !(status.includes("31") || (status.includes("90") && !status.includes(">")))) return false;
+        if (expiryFilter === ">90 d" && !(status.includes(">90") || status.includes("> 90"))) return false;
+      }
       return true;
     });
-  }, [normalized, selectedGroup, selectedItem, filterOverOneYearOnly, isChemical]);
+  }, [normalized, selectedGroup, selectedItem, filterOverOneYearOnly, isChemical, agingFilter, expiryFilter]);
 
   // ── Summary Metrics (KPIs) ────────────────────────────────
   const summary = useMemo(() => {
@@ -1159,7 +1173,7 @@ export default function StockBarangPage({
       if (v > 0) map[key] = (map[key] || 0) + v;
     });
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({ name, value, color: getItemColor(name) }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 10);
   }, [scopedData, compositionUnit, valMultiplier, qty]);
@@ -1178,7 +1192,7 @@ export default function StockBarangPage({
       if (v > 0) map[key] = (map[key] || 0) + v;
     });
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({ name, value, color: getItemColor(name) }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 12);
   }, [isChemical, scopedData, compositionUnit, valMultiplier, qty]);
@@ -1396,33 +1410,20 @@ export default function StockBarangPage({
     }
 
     if (isSpareparts) {
-      // Kolom Khusus Spareparts (31 Kolom Sesuai Request User)
+      // Kolom Khusus Spareparts: Menghilangkan kolom _Unit, fokus penuh pada nilai Rupiah
       return [
         { key: "ItemID", label: "ItemID", type: "code" },
         { key: "Nama", label: "Nama", type: "text" },
         { key: "Tipe", label: "Tipe", type: "badge" },
         { key: "GroupPPIC", label: "GroupPPIC", type: "badge" },
         { key: "DeptID_SPI", label: "DeptID_SPI", type: "text" },
-        { key: "BeginStock_Unit", label: "BeginStock_Unit", type: "number" },
         { key: "BeginStock_Rp", label: "BeginStock_Rp", type: "number" },
-        { key: "InBPBP_Unit", label: "InBPBP_Unit", type: "number" },
         { key: "InBPBP_Rp", label: "InBPBP_Rp", type: "number" },
-        { key: "InNota_Unit", label: "InNota_Unit", type: "number" },
         { key: "InNota_Rp", label: "InNota_Rp", type: "number" },
-        { key: "InRET_Unit", label: "InRET_Unit", type: "number" },
         { key: "InRET_Rp", label: "InRET_Rp", type: "number" },
-        { key: "OutUSE_Unit", label: "OutUSE_Unit", type: "number" },
         { key: "OutUSE_Rp", label: "OutUSE_Rp", type: "number" },
-        { key: "OutNota_Unit", label: "OutNota_Unit", type: "number" },
         { key: "OutNota_Rp", label: "OutNota_Rp", type: "number" },
-        { key: "EndStock_Unit", label: "EndStock_Unit", type: "number" },
         { key: "EndStock_Rp", label: "EndStock_Rp", type: "number" },
-        { key: "Aging_1_3Month", label: "Aging_1_3Month", type: "number" },
-        { key: "Aging_4_6Month", label: "Aging_4_6Month", type: "number" },
-        { key: "Aging_7_9Month", label: "Aging_7_9Month", type: "number" },
-        { key: "Aging_10_12Month", label: "Aging_10_12Month", type: "number" },
-        { key: "Aging_Over1Year", label: "Aging_Over1Year", type: "number" },
-        { key: "Aging_Undefined", label: "Aging_Undefined", type: "number" },
         { key: "Aging_1_3MonthRp", label: "Aging_1_3MonthRp", type: "number" },
         { key: "Aging_4_6MonthRp", label: "Aging_4_6MonthRp", type: "number" },
         { key: "Aging_7_9MonthRp", label: "Aging_7_9MonthRp", type: "number" },
@@ -1965,20 +1966,51 @@ export default function StockBarangPage({
                 <span>Semua</span>
               </button>
             </div>
+
+            {/* Dropdown Filter Aging Stock untuk Raw Material */}
+            {isRawMaterial && (
+              <div className="inline-flex items-center gap-1.5 text-xs">
+                <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-medium hidden sm:inline">Filter Aging:</span>
+                <select
+                  value={agingFilter}
+                  onChange={(e) => setAgingFilter(e.target.value)}
+                  className="text-[11px] bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-lg px-2 py-1 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-brand-blue cursor-pointer"
+                >
+                  <option value="ALL">Semua Usia Stock</option>
+                  <option value="Aging_1_6Month">1-6 Bulan</option>
+                  <option value="Aging_7_12Month">7-12 Bulan</option>
+                  <option value="Aging_Over1Year">&gt; 1 Tahun</option>
+                  <option value="Aging_Undefined">Undefined</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Chip filter aktif — klik × untuk reset */}
-          {drillGroup && (
+          {(drillGroup || agingFilter !== "ALL") && (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setDrillGroup(null)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer"
-                title="Hapus filter grup"
-              >
-                Grup: {drillGroup}
-                <span className="text-[11px] leading-none">×</span>
-              </button>
+              {drillGroup && (
+                <button
+                  type="button"
+                  onClick={() => setDrillGroup(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter grup"
+                >
+                  Grup: {drillGroup}
+                  <span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {agingFilter !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setAgingFilter("ALL")}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter aging"
+                >
+                  Aging: {AGING_CONFIGS.B?.labels?.[agingFilter] || agingFilter}
+                  <span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -2005,6 +2037,7 @@ export default function StockBarangPage({
                     showAllDefault={false}
                     title="Items vs Safety"
                     tall
+                    hideGapStatus={isRawMaterial}
                   />
                 ) : (
                   <EndVsSafetyTable
@@ -2114,7 +2147,7 @@ export default function StockBarangPage({
       ) : isChemical ? (
         <div className="space-y-1.5 w-full">
           {/* Tab Grafik / Tabel / Semua */}
-          <div className="flex items-center gap-1 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-slate-100/80 dark:bg-slate-800/80 text-[11px] font-medium">
               <button type="button" onClick={() => setRmViewTab("charts")}
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md cursor-pointer font-semibold ${rmViewTab === "charts" ? "bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark shadow-xs" : "text-slate-600 dark:text-[#94A3B8]"}`}>
@@ -2129,15 +2162,40 @@ export default function StockBarangPage({
                 <Eye size={11} /><span>Semua</span>
               </button>
             </div>
+
+            {/* Dropdown Filter Expiry Status untuk Chemical */}
+            <div className="inline-flex items-center gap-1.5 text-xs">
+              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-medium hidden sm:inline">Filter Expiry:</span>
+              <select
+                value={expiryFilter}
+                onChange={(e) => setExpiryFilter(e.target.value)}
+                className="text-[11px] bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-lg px-2 py-1 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-brand-blue cursor-pointer"
+              >
+                <option value="ALL">Semua Expiry Status</option>
+                <option value="Expired">Expired</option>
+                <option value="<=30 d">≤30 hari</option>
+                <option value="31-90 d">31-90 hari</option>
+                <option value=">90 d">&gt;90 hari</option>
+              </select>
+            </div>
           </div>
 
-          {drillGroup && (
+          {(drillGroup || expiryFilter !== "ALL") && (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <button type="button" onClick={() => setDrillGroup(null)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer"
-                title="Hapus filter grup">
-                Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
-              </button>
+              {drillGroup && (
+                <button type="button" onClick={() => setDrillGroup(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-brand-blue/40 bg-brand-blue/10 text-brand-blue dark:text-brand-blue-dark text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter grup">
+                  Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {expiryFilter !== "ALL" && (
+                <button type="button" onClick={() => setExpiryFilter("ALL")}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter expiry">
+                  Expiry: {expiryFilter}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -2416,7 +2474,74 @@ export default function StockBarangPage({
 
           {(rmViewTab === "charts" || rmViewTab === "all") && (
             <div className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""}`}>
-              {/* KIRI: End Stock by Inventory Value by Group */}
+              {/* KIRI: Komposisi Aging Stock (Dipindah ke Sisi Kiri untuk Spareparts & Highlight Rupiah) */}
+              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+                <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+                  <DistributionChart
+                    data={agingSummaryScoped
+                      .filter((s) => s.value > 0)
+                      .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
+                    title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
+                    subtitle={isSpareparts ? "Proporsi usia stock (Juta Rp)" : `Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
+                    unit={isSpareparts ? "Jt Rp" : (agingUnit === "juta" ? valLabel : qtyLabel)}
+                    slotId="chart-aging"
+                    mergeOthers={false}
+                    height={150}
+                    actions={
+                      isSpareparts ? (
+                        <div className="flex items-center gap-1">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            Nilai (Rp)
+                          </span>
+                          <select
+                            value={agingFilter}
+                            onChange={(e) => setAgingFilter(e.target.value)}
+                            className="text-[10px] bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded px-1 py-0.5 text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
+                          >
+                            <option value="ALL">Semua Aging</option>
+                            <option value="Aging_1_3Month">1-3 Bulan</option>
+                            <option value="Aging_4_6Month">4-6 Bulan</option>
+                            <option value="Aging_7_9Month">7-9 Bulan</option>
+                            <option value="Aging_10_12Month">10-12 Bulan</option>
+                            <option value="Aging_Over1Year">&gt; 1 Tahun</option>
+                          </select>
+                        </div>
+                      ) : (
+                        <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
+                          <button type="button" onClick={() => setAgingUnit("ton")}
+                            className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                            {qtyLabel}
+                          </button>
+                          <button type="button" onClick={() => setAgingUnit("juta")}
+                            className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
+                            Juta
+                          </button>
+                        </div>
+                      )
+                    }
+                  />
+                </div>
+                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+                  <AgingByGroupPanel
+                    summary={agingSummaryScoped}
+                    byGroup={agingByGroup}
+                    config={agingCategoryConfig}
+                    qtyLabel={isSpareparts ? "Jt Rp" : (agingUnit === "juta" ? valLabel : qtyLabel)}
+                    overAgedValue={
+                      agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
+                    }
+                    filterHint={drillGroup}
+                    selectedGroup={drillGroup}
+                    onSelectGroup={(g) => {
+                      setDrillGroup((prev) => (prev === g ? null : g));
+                      setDrillItem(null);
+                    }}
+                    title="Aging Stock"
+                  />
+                </div>
+              </div>
+
+              {/* KANAN: End Stock by Inventory Value by Group (Dipindah ke Sisi Kanan untuk Spareparts) */}
               <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
                 <div className="min-w-0 min-h-[280px] lg:min-h-[320px]">
                   <RankingChart
@@ -2437,53 +2562,6 @@ export default function StockBarangPage({
                       setDrillGroup((prev) => (prev === label ? null : label));
                       setDrillItem(null);
                     }}
-                  />
-                </div>
-              </div>
-
-              {/* KANAN: Komposisi Aging (Unit/Juta) + Aging by Group (detail) */}
-              <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
-                <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
-                  <DistributionChart
-                    data={agingSummaryScoped
-                      .filter((s) => s.value > 0)
-                      .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
-                    title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
-                    subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
-                    unit={agingUnit === "juta" ? valLabel : qtyLabel}
-                    slotId="chart-aging"
-                    mergeOthers={false}
-                    height={150}
-                    actions={
-                      <div className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[10px]">
-                        <button type="button" onClick={() => setAgingUnit("ton")}
-                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "ton" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
-                          {qtyLabel}
-                        </button>
-                        <button type="button" onClick={() => setAgingUnit("juta")}
-                          className={`px-1.5 py-0.5 cursor-pointer font-medium ${agingUnit === "juta" ? "bg-brand-blue text-white font-semibold" : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8]"}`}>
-                          Juta
-                        </button>
-                      </div>
-                    }
-                  />
-                </div>
-                <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
-                  <AgingByGroupPanel
-                    summary={agingSummaryScoped}
-                    byGroup={agingByGroup}
-                    config={agingCategoryConfig}
-                    qtyLabel={agingUnit === "juta" ? valLabel : qtyLabel}
-                    overAgedValue={
-                      agingSummaryScoped.find((s) => s.key === agingCategoryConfig?.overAgedKey)?.value || 0
-                    }
-                    filterHint={drillGroup}
-                    selectedGroup={drillGroup}
-                    onSelectGroup={(g) => {
-                      setDrillGroup((prev) => (prev === g ? null : g));
-                      setDrillItem(null);
-                    }}
-                    title="Aging Stock"
                   />
                 </div>
               </div>
@@ -3251,15 +3329,17 @@ function EndVsSafetyTable({
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
                   {totals.safetyQty.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
                 </td>
-                <td
-                  className={`px-1.5 py-1 text-right tabular-nums ${totals.gap < -0.01
-                    ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
-                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-                    }`}
-                >
-                  {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
-                </td>
-                <td />
+                {!hideGapStatus && (
+                  <td
+                    className={`px-1.5 py-1 text-right tabular-nums ${totals.gap < -0.01
+                      ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
+                      : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                      }`}
+                  >
+                    {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  </td>
+                )}
+                {!hideGapStatus && <td />}
               </tr>
             </tfoot>
           )}
@@ -3279,6 +3359,7 @@ function DrillItemPanel({
   showExpired = false,
   title = "End Stock by Items",
   tall = false,
+  hideGapStatus = false,
 }) {
   const hasGroup = Boolean(groupName);
   const displayTitle = hasGroup ? `${title} · ${groupName}` : title;
@@ -3326,9 +3407,9 @@ function DrillItemPanel({
               <th className="px-1.5 py-1 font-bold">Lokasi</th>
               {showExpired && <th className="px-1.5 py-1 font-bold">Expiry</th>}
               <th className="px-1.5 py-1 font-bold text-right">End</th>
-              <th className="px-1.5 py-1 font-bold text-right">Rupiah</th>
-              <th className="px-1.5 py-1 font-bold text-right">Gap</th>
-              <th className="px-1.5 py-1 font-bold text-center">Status</th>
+              <th className="px-1.5 py-1 font-bold text-right">End Stock (Rp)</th>
+              {!hideGapStatus && <th className="px-1.5 py-1 font-bold text-right">Gap</th>}
+              {!hideGapStatus && <th className="px-1.5 py-1 font-bold text-center">Status</th>}
             </tr>
           </thead>
           <tbody>
@@ -3376,25 +3457,29 @@ function DrillItemPanel({
                     <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
                       {Number(row.endVal || 0).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
                     </td>
-                    <td
-                      className={`px-1.5 py-1 text-right tabular-nums font-bold ${isUnsafe
-                        ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
-                        : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-                        }`}
-                    >
-                      {Number(row.gap).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
-                    </td>
-                    <td className="px-1.5 py-1 text-center">
-                      <span
-                        className={`inline-flex px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wide border ${
-                          isUnsafe
-                            ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-800"
-                            : "bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-800"
-                        }`}
+                    {!hideGapStatus && (
+                      <td
+                        className={`px-1.5 py-1 text-right tabular-nums font-bold ${isUnsafe
+                          ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
+                          : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                          }`}
                       >
-                        {isUnsafe ? "Unsafe" : "Safe"}
-                      </span>
-                    </td>
+                        {Number(row.gap).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      </td>
+                    )}
+                    {!hideGapStatus && (
+                      <td className="px-1.5 py-1 text-center">
+                        <span
+                          className={`inline-flex px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wide border ${
+                            isUnsafe
+                              ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-800"
+                              : "bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-800"
+                          }`}
+                        >
+                          {isUnsafe ? "Unsafe" : "Safe"}
+                        </span>
+                      </td>
+                    )}
                   </tr>
                 );
               })
