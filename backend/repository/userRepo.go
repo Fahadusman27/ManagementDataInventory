@@ -27,7 +27,7 @@ func (r *userRepository) FindByCredentials(ctx context.Context, nomorID, passwor
 			RTRIM(LTRIM(NomorID)) AS NomorID,
 			RTRIM(LTRIM(ISNULL(Nama, ''))) AS Nama,
 			RTRIM(LTRIM(ISNULL(KodeDepartemen, ''))) AS KodeDepartemen
-		FROM adi_persons.dbo.Karyawan_copy1
+		FROM adi_persons.dbo.karyawan
 		WHERE RTRIM(LTRIM(NomorID)) = @p1 AND RTRIM(LTRIM(Password)) = @p2
 	`
 

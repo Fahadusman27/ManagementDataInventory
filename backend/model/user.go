@@ -1,6 +1,6 @@
 package model
 
-// User entitas data akun pengguna dari database adi_persons.dbo.Karyawan_copy1
+// User entitas data akun pengguna dari database adi_persons.dbo.karyawan
 type User struct {
 	NomorID        string `json:"nomorID"`
 	Nama           string `json:"nama"`

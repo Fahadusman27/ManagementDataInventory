@@ -89,7 +89,7 @@ Proyek **Adiprima - One** dirancang dengan prinsip **kemitraan simbiotik** antar
 ┌────────────────────────────────────────────────────────────────────────┐
 │                   DATABASE LAYER (Microsoft SQL Server)                │
 │       Stored Procedures: P_StockBarang, P_InventoryFG_Roll/Sheeter      │
-│       User Table: adi_persons.dbo.Karyawan_copy1                       │
+│       User Table: adi_persons.dbo.karyawan                       │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -176,7 +176,7 @@ HTTP Response  [middleware]  [routes]  [service]  (RAM Cache)  [r
 
 #### D. Layer Data Access (`repository/`)
 - Berisi kode yang berinteraksi langsung dengan Microsoft SQL Server:
-  - `userRepo.go`: Query terparameterisasi (kebal SQL Injection) ke `adi_persons.dbo.Karyawan_copy1`.
+  - `userRepo.go`: Query terparameterisasi (kebal SQL Injection) ke `adi_persons.dbo.karyawan`.
   - `stockRepo.go`: Mengeksekusi stored procedure `dbo.P_StockBarang` dengan parameter `@@Display = 'Web'`. Dilengkapi pengaman **`spStockBarangMutex`** untuk mencegah tabrakan tabel sementara `##Item` antar request, serta penanganan **Dual Result Set** khusus untuk Tipe K (Chemical).
   - `fgRollRepo.go`: Mengeksekusi stored procedure `dbo.P_InventoryFG_Roll`.
   - `fgSheeterRepo.go`: Mengeksekusi stored procedure `dbo.P_InventoryFG_Sheeter`.
@@ -215,7 +215,7 @@ HTTP Response  [middleware]  [routes]  [service]  (RAM Cache)  [r
 3. Request dikirim: POST /api/v1/auth/login
 4. routes/auth.go menerima request ➔ memvalidasi JSON payload
 5. service/authService.go memanggil repository/userRepo.go
-6. userRepo mengeksekusi query SELECT ke adi_persons.dbo.Karyawan_copy1
+6. userRepo mengeksekusi query SELECT ke adi_persons.dbo.karyawan
 7. Jika akun tidak ada ➔ Return HTTP 401 Unauthorized
 8. Jika akun ditemukan tapi departemen != 'PPIC' ➔ Return HTTP 403 Forbidden
 9. Jika departemen == 'PPIC' ➔ Terbitkan token JWT via config/token.go ➔ Return HTTP 200 OK
@@ -244,17 +244,17 @@ HTTP Response  [middleware]  [routes]  [service]  (RAM Cache)  [r
 
 ### 5. 🗺️ Navigasi Cepat Pengembang (Where to Start?)
 
-| Tujuan Perubahan | Mulai Membaca / Mengedit File |
-|---|---|
-| **Mengubah Tampilan / Desain Halaman** | `src/features/<nama-fitur>/pages/` |
-| **Menambah / Memodifikasi Komponen UI Global** | `src/shared/components/` |
-| **Mengubah Logika Rentang Tanggal / Filter** | `src/shared/context/DateRangeContext.jsx` |
-| **Mengubah Kategori Master Bahan / Grouping** | `src/shared/data/groupingConfig.js` |
-| **Menambah / Mengubah Aturan Bisnis atau Perhitungan** | `backend/service/` |
-| **Menambah Endpoint API Baru** | `backend/model/` ➔ `backend/repository/` ➔ `backend/service/` ➔ `backend/routes/` |
-| **Mengubah Query atau Parameter Stored Procedure** | `backend/repository/` |
-| **Mengubah Kredensial Database atau Port Server** | `backend/.env.example` & `backend/config/` |
-| **Menambah Middleware / Pengaman Akses** | `backend/middleware/` |
+| Tujuan Perubahan                                       | Mulai Membaca / Mengedit File                                                     |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| **Mengubah Tampilan / Desain Halaman**                 | `src/features/<nama-fitur>/pages/`                                                |
+| **Menambah / Memodifikasi Komponen UI Global**         | `src/shared/components/`                                                          |
+| **Mengubah Logika Rentang Tanggal / Filter**           | `src/shared/context/DateRangeContext.jsx`                                         |
+| **Mengubah Kategori Master Bahan / Grouping**          | `src/shared/data/groupingConfig.js`                                               |
+| **Menambah / Mengubah Aturan Bisnis atau Perhitungan** | `backend/service/`                                                                |
+| **Menambah Endpoint API Baru**                         | `backend/model/` ➔ `backend/repository/` ➔ `backend/service/` ➔ `backend/routes/` |
+| **Mengubah Query atau Parameter Stored Procedure**     | `backend/repository/`                                                             |
+| **Mengubah Kredensial Database atau Port Server**      | `backend/.env.example` & `backend/config/`                                        |
+| **Menambah Middleware / Pengaman Akses**               | `backend/middleware/`                                                             |
 
 ---
 
@@ -305,17 +305,17 @@ Disediakan akun khusus Administrator sistem untuk keperluan audit dan pemelihara
 
 Untuk modul-modul inventaris yang masih dalam tahap integrasi data lebih lanjut, diterapkan pengaman antarmuka (*UI Safety Guard*):
 
-| Modul / Halaman | Status User Biasa | Status Super Admin |
-|---|---|---|
-| **Dashboard Overview** | ✅ **Aktif & Terbuka** | ✅ **Aktif & Terbuka** |
-| **FG Roll (Finished Goods)** | ✅ **Aktif & Terbuka** | ✅ **Aktif & Terbuka** |
-| **FG Sheeter (Finished Goods)** | ✅ **Aktif & Terbuka** | ✅ **Aktif & Terbuka** |
-| **Raw Material (Tipe B)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Chemical (Tipe K)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Fuel (Tipe R)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| Modul / Halaman                 | Status User Biasa                  | Status Super Admin    |
+| ------------------------------- | ---------------------------------- | --------------------- |
+| **Dashboard Overview**          | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
+| **FG Roll (Finished Goods)**    | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
+| **FG Sheeter (Finished Goods)** | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
+| **Raw Material (Tipe B)**       | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| **Chemical (Tipe K)**           | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| **Fuel (Tipe R)**               | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
 | **Finishing Material (Tipe P)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **General Material (Tipe A)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Spareparts (Tipe S)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| **General Material (Tipe A)**   | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| **Spareparts (Tipe S)**         | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
 
 ### Perilaku Saat Modul Terkunci:
 1. Item di sidebar tetap terlihat (tidak disembunyikan agar struktur menu tetap rapi).
@@ -592,7 +592,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 - **`metaInfo.go`**: Format standar respon API (`ApiResponse`, `MetaInfo`, `DateOnly`).
 
 #### `backend/repository/`
-- **`userRepo.go`**: Query SQL verifikasi kredensial ke `adi_persons.dbo.Karyawan_copy1`.
+- **`userRepo.go`**: Query SQL verifikasi kredensial ke `adi_persons.dbo.karyawan`.
 - **`stockRepo.go`**: Eksekusi Stored Procedure `dbo.P_StockBarang` dengan pengaman konkurensi mutex `spStockBarangMutex` dan penanganan dual result set Chemical.
 - **`fgRollRepo.go`**: Eksekusi Stored Procedure `dbo.P_InventoryFG_Roll`.
 - **`fgSheeterRepo.go`**: Eksekusi Stored Procedure `dbo.P_InventoryFG_Sheeter`.
@@ -622,18 +622,18 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 
 Semua endpoint API disajikan melalui port `:8080` (di-proxy oleh Vite melalui `/api`):
 
-| Metode | Endpoint | Deskripsi |
-|---|---|---|
-| `GET` | `/health` | Health check status server |
-| `POST` | `/api/v1/auth/login` | Login karyawan PPIC via database SQL Server |
-| `GET` | `/api/v1/dashboard-summary?dari_tanggal=...&sampai_tanggal=...` | Data ringkasan KPI dan aktivitas terkini |
-| `GET` | `/api/v1/stock/{type}?dari_tanggal=...&sampai_tanggal=...` | Data stok material per tipe (`B`, `K`, `R`, `P`, `A`, `S`) |
-| `GET` | `/api/v1/fg-roll?dari_tanggal=...&sampai_tanggal=...` | Data lengkap Finished Goods Roll |
-| `GET` | `/api/v1/fg-roll/summary` | Ringkasan metrik FG Roll |
-| `GET` | `/api/v1/fg-roll/charts` | Data time-series grafik FG Roll |
-| `GET` | `/api/v1/fg-roll/table` | Data tabel rincian transaksi FG Roll |
-| `GET` | `/api/v1/fg-sheeter?dari_tanggal=...&sampai_tanggal=...` | Data lengkap Finished Goods Sheeter |
-| `POST` | `/api/v1/cache/clear` | Invalidation / reset cache memory server |
+| Metode | Endpoint                                                        | Deskripsi                                                  |
+| ------ | --------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET`  | `/health`                                                       | Health check status server                                 |
+| `POST` | `/api/v1/auth/login`                                            | Login karyawan PPIC via database SQL Server                |
+| `GET`  | `/api/v1/dashboard-summary?dari_tanggal=...&sampai_tanggal=...` | Data ringkasan KPI dan aktivitas terkini                   |
+| `GET`  | `/api/v1/stock/{type}?dari_tanggal=...&sampai_tanggal=...`      | Data stok material per tipe (`B`, `K`, `R`, `P`, `A`, `S`) |
+| `GET`  | `/api/v1/fg-roll?dari_tanggal=...&sampai_tanggal=...`           | Data lengkap Finished Goods Roll                           |
+| `GET`  | `/api/v1/fg-roll/summary`                                       | Ringkasan metrik FG Roll                                   |
+| `GET`  | `/api/v1/fg-roll/charts`                                        | Data time-series grafik FG Roll                            |
+| `GET`  | `/api/v1/fg-roll/table`                                         | Data tabel rincian transaksi FG Roll                       |
+| `GET`  | `/api/v1/fg-sheeter?dari_tanggal=...&sampai_tanggal=...`        | Data lengkap Finished Goods Sheeter                        |
+| `POST` | `/api/v1/cache/clear`                                           | Invalidation / reset cache memory server                   |
 
 ---
 

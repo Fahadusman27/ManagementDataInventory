@@ -18,7 +18,7 @@ import localBg from "../../../assets/login-bg.webp";
  * 
  * Spesifikasi Autentikasi:
  * - Login hanya memerlukan Nomor ID dan Password.
- * - Sistem backend secara otomatis memverifikasi departemen akun dari database (adi_persons.dbo.Karyawan_copy1).
+ * - Sistem backend secara otomatis memverifikasi departemen akun dari database (adi_persons.dbo.karyawan).
  * - Hanya akun dengan Kode Departemen 'PPIC' yang diizinkan masuk ke dashboard.
  * - Akun selain PPIC akan ditolak dengan pesan error yang jelas.
  */
