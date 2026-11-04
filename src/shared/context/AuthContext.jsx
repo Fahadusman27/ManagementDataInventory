@@ -278,7 +278,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       if (err.name === "TypeError" && err.message?.includes("fetch")) {
         throw new Error(
-          "Tidak dapat terhubung ke server backend Go (http://localhost:8080). Pastikan server backend sedang berjalan."
+          `Tidak dapat terhubung ke server backend Go (${apiUrl("/api/v1/auth/login")}). Pastikan server backend sedang berjalan dan dapat diakses dari jaringan ini.`
         );
       }
       throw err;
