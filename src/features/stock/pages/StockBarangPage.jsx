@@ -3114,6 +3114,7 @@ function EndVsSafetyTable({
   unsafeCount = 0,
   safeCount = 0,
   tall = false,
+  hideGapStatus = false,
 }) {
   // Sort interaktif — default End besar → kecil
   const [sortKey, setSortKey] = useState("endQty");
@@ -3497,15 +3498,17 @@ function DrillItemPanel({
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
                   {totals.endVal.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
                 </td>
-                <td
-                  className={`px-1.5 py-1 text-right tabular-nums ${totals.gap < -0.01
-                    ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
-                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-                    }`}
-                >
-                  {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
-                </td>
-                <td />
+                {!hideGapStatus && (
+                  <td
+                    className={`px-1.5 py-1 text-right tabular-nums ${totals.gap < -0.01
+                      ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
+                      : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                      }`}
+                  >
+                    {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  </td>
+                )}
+                {!hideGapStatus && <td />}
               </tr>
             </tfoot>
           )}
