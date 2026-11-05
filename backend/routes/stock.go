@@ -95,7 +95,11 @@ func RegisterStockRoutes(r chi.Router, stockSvc service.StockService, dashSvc se
 		// 1. Warehouse Util & Max Capacity untuk Raw Material (Tipe B)
 		var warehouseUtil map[string]interface{}
 		if tipe == "B" {
-			const RMCapacityTon = 24500.0
+			rmCap := stockSvc.GetWarehouseCapacity(r.Context(), "B")
+			if rmCap <= 0 {
+				rmCap = 24500.0
+			}
+			RMCapacityTon := rmCap
 			var totalEndStockTon float64
 			for _, row := range result.Data {
 				if v, ok := row["EndStock_Unit"]; ok && v != nil {

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ type flightCall struct {
 type StockService interface {
 	GetStockByType(ctx context.Context, tipe, startDate, endDate string, force bool) (*model.StockResult, bool, error)
 	GetStockBarang(ctx context.Context, dariTanggal, sampaiTanggal time.Time, tipe string, force bool) ([]model.StockBarang, bool, error)
+	GetWarehouseCapacity(ctx context.Context, tipe string) float64
 	ClearCache()
 }
 
@@ -149,4 +151,26 @@ func (s *stockService) ClearCache() {
 	if s.cache != nil {
 		s.cache.Clear()
 	}
+}
+
+// GetWarehouseCapacity mengambil kapasitas gudang dari repository dengan in-memory cache dan fallback
+func (s *stockService) GetWarehouseCapacity(ctx context.Context, tipe string) float64 {
+	cacheKey := "wrh_capacity_" + strings.ToLower(strings.TrimSpace(tipe))
+	if s.cache != nil {
+		if val, ok := s.cache.Get(cacheKey); ok {
+			if capVal, ok := val.(float64); ok && capVal > 0 {
+				return capVal
+			}
+		}
+	}
+
+	capVal, err := s.repo.GetWarehouseCapacity(ctx, tipe)
+	if err != nil || capVal <= 0 {
+		return 24500.0 // Default fallback kapasitas Raw Material (Tipe B)
+	}
+
+	if s.cache != nil {
+		s.cache.Set(cacheKey, capVal, 10*time.Minute)
+	}
+	return capVal
 }

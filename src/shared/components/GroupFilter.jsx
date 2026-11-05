@@ -36,6 +36,8 @@ export default function GroupFilter({
   isMulti = false,
   label = "Grup",
   placeholder = "Semua Kategori",
+  hideIcon = false,
+  hideLabel = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -150,13 +152,17 @@ export default function GroupFilter({
             : "border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-[#1E293B] text-slate-700 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
         }`}
       >
-        <Filter
-          size={14}
-          className={!isAllSelected ? "text-brand-blue dark:text-brand-blue-dark" : "text-slate-400"}
-        />
-        <span className="font-semibold text-slate-500 dark:text-[#94A3B8] text-xs hidden sm:inline">
-          {label}:
-        </span>
+        {!hideIcon && (
+          <Filter
+            size={14}
+            className={!isAllSelected ? "text-brand-blue dark:text-brand-blue-dark" : "text-slate-400"}
+          />
+        )}
+        {!hideLabel && label && (
+          <span className="font-semibold text-slate-500 dark:text-[#94A3B8] text-xs hidden sm:inline">
+            {label}:
+          </span>
+        )}
         <span className="max-w-[160px] sm:max-w-[200px] truncate font-medium">
           {displayText}
         </span>

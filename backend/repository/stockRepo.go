@@ -19,6 +19,7 @@ var spStockBarangMutex sync.Mutex
 type StockRepository interface {
 	GetStockByType(ctx context.Context, tipe, startDate, endDate string) (*model.StockResult, error)
 	GetStockBarang(ctx context.Context, dariTanggal, sampaiTanggal time.Time, tipe string) ([]model.StockBarang, error)
+	GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error)
 }
 
 type stockRepository struct {
@@ -256,5 +257,42 @@ func toStr(val interface{}) string {
 		return string(v)
 	default:
 		return fmt.Sprint(v)
+	}
+}
+
+// GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
+func (r *stockRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
+	query := `SELECT TOP 1 Kapasitas FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+	var raw interface{}
+	err := r.db.QueryRowContext(ctx, query, strings.TrimSpace(tipe)).Scan(&raw)
+	if err != nil {
+		fallbackQuery := `SELECT TOP 1 Kapasitas FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, strings.TrimSpace(tipe)).Scan(&raw)
+		if errFallback != nil {
+			return 0, err
+		}
+	}
+
+	switch v := raw.(type) {
+	case float64:
+		return v, nil
+	case float32:
+		return float64(v), nil
+	case int64:
+		return float64(v), nil
+	case int32:
+		return float64(v), nil
+	case int:
+		return float64(v), nil
+	case []byte:
+		var f float64
+		fmt.Sscanf(string(v), "%f", &f)
+		return f, nil
+	case string:
+		var f float64
+		fmt.Sscanf(v, "%f", &f)
+		return f, nil
+	default:
+		return 0, fmt.Errorf("tipe kapasitas tidak didukung: %T", raw)
 	}
 }
