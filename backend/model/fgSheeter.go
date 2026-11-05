@@ -47,6 +47,13 @@ type InventoryFGSheeter struct {
 	EndStock_Pallet    sql.NullFloat64
 	EndStock_Pack      sql.NullFloat64
 	EndStock_Kg        sql.NullFloat64
+	BeginStock_Rp      sql.NullFloat64
+	InPRD_Rp           sql.NullFloat64
+	InRET_Rp           sql.NullFloat64
+	InUDG_Rp           sql.NullFloat64
+	OutSALE_Rp         sql.NullFloat64
+	OutUDG_Rp          sql.NullFloat64
+	EndStock_Rp        sql.NullFloat64
 	UsiaStock          sql.NullString
 	KategoriSale       sql.NullString
 }
@@ -95,6 +102,13 @@ func (s InventoryFGSheeter) MarshalJSON() ([]byte, error) {
 		EndStock_Pallet    *float64 `json:"EndStock_Pallet,omitempty"`
 		EndStock_Pack      *float64 `json:"EndStock_Pack,omitempty"`
 		EndStock_Kg        *float64 `json:"EndStock_Kg,omitempty"`
+		BeginStock_Rp      *float64 `json:"BeginStock_Rp,omitempty"`
+		InPRD_Rp           *float64 `json:"InPRD_Rp,omitempty"`
+		InRET_Rp           *float64 `json:"InRET_Rp,omitempty"`
+		InUDG_Rp           *float64 `json:"InUDG_Rp,omitempty"`
+		OutSALE_Rp         *float64 `json:"OutSALE_Rp,omitempty"`
+		OutUDG_Rp          *float64 `json:"OutUDG_Rp,omitempty"`
+		EndStock_Rp        *float64 `json:"EndStock_Rp,omitempty"`
 		UsiaStock          *string  `json:"UsiaStock,omitempty"`
 		KategoriSale       *string  `json:"KategoriSale,omitempty"`
 	}
@@ -224,6 +238,27 @@ func (s InventoryFGSheeter) MarshalJSON() ([]byte, error) {
 	}
 	if s.EndStock_Kg.Valid && s.EndStock_Kg.Float64 != 0 {
 		f.EndStock_Kg = &s.EndStock_Kg.Float64
+	}
+	if s.BeginStock_Rp.Valid && s.BeginStock_Rp.Float64 != 0 {
+		f.BeginStock_Rp = &s.BeginStock_Rp.Float64
+	}
+	if s.InPRD_Rp.Valid && s.InPRD_Rp.Float64 != 0 {
+		f.InPRD_Rp = &s.InPRD_Rp.Float64
+	}
+	if s.InRET_Rp.Valid && s.InRET_Rp.Float64 != 0 {
+		f.InRET_Rp = &s.InRET_Rp.Float64
+	}
+	if s.InUDG_Rp.Valid && s.InUDG_Rp.Float64 != 0 {
+		f.InUDG_Rp = &s.InUDG_Rp.Float64
+	}
+	if s.OutSALE_Rp.Valid && s.OutSALE_Rp.Float64 != 0 {
+		f.OutSALE_Rp = &s.OutSALE_Rp.Float64
+	}
+	if s.OutUDG_Rp.Valid && s.OutUDG_Rp.Float64 != 0 {
+		f.OutUDG_Rp = &s.OutUDG_Rp.Float64
+	}
+	if s.EndStock_Rp.Valid && s.EndStock_Rp.Float64 != 0 {
+		f.EndStock_Rp = &s.EndStock_Rp.Float64
 	}
 	if s.UsiaStock.Valid && s.UsiaStock.String != "" {
 		f.UsiaStock = &s.UsiaStock.String

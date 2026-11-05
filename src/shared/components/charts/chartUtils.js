@@ -149,7 +149,7 @@ export function useItemColorMap(datasets = [], keyField = "kodebrng", palette = 
 /** Format angka ribuan */
 export const fmt = (n) =>
   typeof n === "number"
-    ? n.toLocaleString("id-ID", { maximumFractionDigits: 2 })
+    ? n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : n;
 
 /** Format angka ribuan singkat (1.2K, 3.4M) */

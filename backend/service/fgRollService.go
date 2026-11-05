@@ -19,6 +19,7 @@ type FGRollService interface {
 	GetFGRollSummary(data []model.InventoryFGRoll, start, end time.Time) map[string]interface{}
 	GetFGRollCharts(data []model.InventoryFGRoll, start, end time.Time) map[string]interface{}
 	GetFGRollTable(data []model.InventoryFGRoll, start, end time.Time, search, sortBy, sortDir string, pageNum, limitNum int) map[string]interface{}
+	GetWarehouseCapacity(ctx context.Context, tipe string) float64
 }
 
 type fgRollService struct {
@@ -183,7 +184,7 @@ func (s *fgRollService) GetFGRollSummary(data []model.InventoryFGRoll, start, en
 
 		totalIn := row.In_PRD.Float64 + row.In_UDG.Float64 + row.In_POT.Float64 + row.In_RET.Float64
 		totalInRp := row.In_PRDRp.Float64 + row.In_UDGRp.Float64 + row.In_POTRp.Float64 + row.In_RETRp.Float64
-		if totalIn > 0 {
+		if totalIn > 0 || totalInRp > 0 {
 			inKg += totalIn
 			inRp += totalInRp
 			if noRoll != "" {
@@ -193,7 +194,7 @@ func (s *fgRollService) GetFGRollSummary(data []model.InventoryFGRoll, start, en
 
 		totalOut := row.Out_SALE.Float64 + row.Out_UDG.Float64 + row.Out_POT.Float64 + row.Out_BON.Float64
 		totalOutRp := row.Out_SALERp.Float64 + row.Out_UDGRp.Float64 + row.Out_POTRp.Float64 + row.Out_BONRp.Float64
-		if totalOut > 0 {
+		if totalOut > 0 || totalOutRp > 0 {
 			outKg += totalOut
 			outRp += totalOutRp
 			if noRoll != "" {
@@ -335,4 +336,26 @@ func (s *fgRollService) GetFGRollTable(data []model.InventoryFGRoll, start, end 
 		"page":  pageNum,
 		"limit": limitNum,
 	}
+}
+
+// GetWarehouseCapacity mengambil kapasitas gudang dari repository dengan in-memory cache dan fallback
+func (s *fgRollService) GetWarehouseCapacity(ctx context.Context, tipe string) float64 {
+	cacheKey := "wrh_capacity_" + strings.ToLower(strings.TrimSpace(tipe))
+	if s.cache != nil {
+		if val, ok := s.cache.Get(cacheKey); ok {
+			if capVal, ok := val.(float64); ok && capVal > 0 {
+				return capVal
+			}
+		}
+	}
+
+	capVal, err := s.repo.GetWarehouseCapacity(ctx, tipe)
+	if err != nil || capVal <= 0 {
+		return 5000.0
+	}
+
+	if s.cache != nil {
+		s.cache.Set(cacheKey, capVal, 10*time.Minute)
+	}
+	return capVal
 }

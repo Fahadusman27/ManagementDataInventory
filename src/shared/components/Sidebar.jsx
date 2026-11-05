@@ -12,9 +12,8 @@ import {
   Lock,
 } from "lucide-react";
 
-// Seluruh halaman aktif untuk navigasi PPIC dan Admin
+// Seluruh halaman aktif untuk navigasi PPIC dan Admin (dashboard sedang maintenance)
 const ACTIVE_PAGES = new Set([
-  "dashboard",
   "fg-roll",
   "fg-sheeter",
   "raw-material",
@@ -157,21 +156,18 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                 {/* Wrapper relative untuk tooltip maintenance */}
                 <div className="relative group/maint">
                   <button
-                    onClick={isMaintenance ? undefined : () => onNavigate(item.id)}
+                    onClick={() => onNavigate(item.id)}
                     title={!isExpanded ? item.label : undefined}
                     aria-label={item.label}
-                    disabled={isMaintenance}
-                    className={`w-full flex items-center gap-2.5 rounded-xl text-[12px] sm:text-[13px] font-medium transition-all duration-150 group
+                    className={`w-full flex items-center gap-2.5 rounded-xl text-[12px] sm:text-[13px] font-medium transition-all duration-150 group cursor-pointer
                       ${!isExpanded && isDesktop ? "justify-center px-0 py-2.5" : "justify-start px-2.5 py-2"}
-                      ${isMaintenance
-                        ? "opacity-40 cursor-not-allowed select-none"
-                        : "cursor-pointer"
-                      }
-                      ${isActive && !isMaintenance
-                        ? "bg-brand-blue/10 dark:bg-brand-blue-dark/20 text-brand-blue dark:text-brand-blue-dark font-semibold shadow-xs"
-                        : !isMaintenance
-                          ? "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-[#F8FAFC]"
-                          : "text-slate-400 dark:text-[#64748B]"
+                      ${isActive
+                        ? isMaintenance
+                          ? "bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold shadow-xs"
+                          : "bg-brand-blue/10 dark:bg-brand-blue-dark/20 text-brand-blue dark:text-brand-blue-dark font-semibold shadow-xs"
+                        : isMaintenance
+                          ? "text-slate-400 dark:text-[#64748B] hover:bg-amber-500/5 hover:text-amber-600 dark:hover:text-amber-400"
+                          : "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-[#F8FAFC]"
                       }`}
                   >
                     {/* Icon */}

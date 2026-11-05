@@ -12,16 +12,14 @@ import {
 import { AlertTriangle } from "lucide-react";
 import { CHART_COLORS, fmtShort, CustomDateTick, aggregateByGrouping } from "./charts/chartUtils";
 import ChartCard from "./charts/ChartCard";
-import { useChartType, CHART_TYPE_OPTIONS } from "../context/ChartTypeContext";
 import { useTheme } from "../context/ThemeContext";
 
 /** Angka spesifik (bukan singkatan K/M) untuk tooltip & legend */
-function fmtExact(n, maxFrac = 2) {
+function fmtExact(n) {
   const v = Math.abs(Number(n) || 0);
-  const digits = v >= 1000 ? 0 : v >= 100 ? 1 : maxFrac;
   return v.toLocaleString("id-ID", {
-    maximumFractionDigits: digits,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
 }
 
@@ -143,21 +141,27 @@ function RankingTableView({ data, colors, valueLabel = "Nilai", total: totalProp
         <tbody>
           {sorted.map((row, i) => {
             const val = Number(row.value) || 0;
-            const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
+            const pct =
+              total > 0
+                ? ((val / total) * 100).toLocaleString("id-ID", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                : "0,00";
             const label = row.name ?? row.label ?? "–";
             return (
               <tr key={i} className="border-t border-slate-200 dark:border-[#334155] hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition">
                 <td className="px-2 sm:px-3 py-1.5 font-bold tabular-nums text-slate-400 dark:text-[#94A3B8]">{i + 1}</td>
                 <td className="px-2 sm:px-3 py-1.5 font-medium text-slate-800 dark:text-[#F8FAFC] truncate max-w-[120px] sm:max-w-[180px]" title={label}>{label}</td>
                 <td className={`px-2 sm:px-3 py-1.5 text-right font-bold tabular-nums text-slate-800 dark:text-[#F8FAFC] ${Math.abs(val) >= 10000 ? "text-[10px] sm:text-xs" : ""}`}>
-                  {val.toLocaleString("id-ID", { maximumFractionDigits: Math.abs(val) >= 100 ? 0 : 2 })}
+                  {val.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-2 sm:px-3 py-1.5">
                   <div className="flex items-center gap-1.5">
                     <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: row.color || colors[i % colors.length] }} />
+                      <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Number(pct.replace(",", ".")))}%`, background: row.color || colors[i % colors.length] }} />
                     </div>
-                    <span className="text-slate-500 dark:text-[#94A3B8] w-9 text-right tabular-nums text-[10px]">{pct}%</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8] w-12 text-right tabular-nums text-[10px]">{pct}%</span>
                   </div>
                 </td>
               </tr>
@@ -171,10 +175,10 @@ function RankingTableView({ data, colors, valueLabel = "Nilai", total: totalProp
                 <span className="font-bold text-slate-600 dark:text-[#94A3B8] uppercase tracking-wide text-[10px]">Total</span>
               </td>
               <td className={`px-2 sm:px-3 py-1.5 text-right font-bold tabular-nums text-slate-800 dark:text-[#F8FAFC] ${Math.abs(total) >= 10000 ? "text-[10px] sm:text-xs" : ""}`}>
-                {total.toLocaleString("id-ID", { maximumFractionDigits: Math.abs(total) >= 100 ? 0 : 2 })}
+                {total.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
               <td className="px-2 sm:px-3 py-1.5 text-right text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8]">
-                100%
+                100,00%
               </td>
             </tr>
           </tfoot>
@@ -201,27 +205,10 @@ export function MovementChart({
   emptyMessage,
 }) {
   const { theme } = useTheme();
-  const { getChartType } = useChartType();
-  const mapExt = {
-    stacked_bar: "stacked",
-    grouped_bar: "grouped",
-    bar: "bar",
-    "100_stacked_bar": "100_stacked",
-    horizontal_bar: "horizontal",
-    line: "line",
-    smooth_line: "smooth",
-    area: "area",
-    stacked_area: "stacked_area",
-    "100_stacked_area": "100_stacked_area",
-  };
-  const FALLBACK = "stacked";
-  const FALLBACK_LABEL = "Stacked Bar (Atas & Bawah)";
-  const ext = getChartType(slotId, "stacked_bar");
-  const optMeta = CHART_TYPE_OPTIONS.find((o) => o.id === ext);
-  const showWarning =
-    !Object.prototype.hasOwnProperty.call(mapExt, ext) || optMeta?.status === "skeleton";
-  const [type, setType] = useState(mapExt[ext] || FALLBACK);
-  useEffect(() => { setType(mapExt[ext] || FALLBACK); }, [ext]);
+  const type = "stacked";
+  const showWarning = false;
+  const optMeta = null;
+  const FALLBACK_LABEL = "";
 
   // ── Agregasi berdasarkan groupBy ────────────────────────
   const groupedData = useMemo(() => {
@@ -361,7 +348,7 @@ export function MovementChart({
           <YAxis tickFormatter={(v) => fmtShort(Math.abs(v))} tick={{ fill: theme === "dark" ? "#94A3B8" : "#64748B", fontSize: 8 }} axisLine={false} tickLine={false} width={38} />
           <Tooltip
             content={<SharedTooltip />}
-            formatter={(value, name) => [Number(Math.abs(value)).toLocaleString("id-ID"), name]}
+            formatter={(value, name) => [Number(Math.abs(value)).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), name]}
             cursor={{ fill: cursorFill }}
           />
           <Legend
@@ -411,7 +398,7 @@ export function MovementChart({
           <YAxis tickFormatter={fmtShort} tick={{ fill: theme === "dark" ? "#94A3B8" : "#64748B", fontSize: 8 }} axisLine={false} tickLine={false} width={38} />
           <Tooltip
             content={<SharedTooltip />}
-            formatter={(value, name) => [Number(value).toLocaleString("id-ID"), name]}
+            formatter={(value, name) => [Number(value).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), name]}
             cursor={{ fill: cursorFill }}
           />
           <Legend wrapperStyle={{ paddingTop: 2, fontSize: 8 }} />
@@ -443,7 +430,7 @@ export function MovementChart({
           <YAxis tickFormatter={fmtShort} tick={{ fill: theme === "dark" ? "#94A3B8" : "#64748B", fontSize: 8 }} axisLine={false} tickLine={false} width={38} />
           <Tooltip
             content={<SharedTooltip />}
-            formatter={(value, name) => [Number(value).toLocaleString("id-ID"), name]}
+            formatter={(value, name) => [Number(value).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), name]}
             cursor={{ fill: cursorFill }}
           />
           <Legend wrapperStyle={{ paddingTop: 2, fontSize: 8 }} />
@@ -580,24 +567,10 @@ export function TrendChart({
   emptyMessage,
 }) {
   const { theme } = useTheme();
-  const { getChartType } = useChartType();
-  const mapExt = {
-    combo: "combo",
-    combo_area: "combo_area",
-    line: "line",
-    smooth_line: "smooth",
-    bar: "bar",
-    grouped_bar: "grouped",
-    area: "area",
-  };
-  const FALLBACK = "combo";
-  const FALLBACK_LABEL = "Combo Chart";
-  const ext = getChartType(slotId, "combo");
-  const optMeta = CHART_TYPE_OPTIONS.find((o) => o.id === ext);
-  const showWarning =
-    !Object.prototype.hasOwnProperty.call(mapExt, ext) || optMeta?.status === "skeleton";
-  const [type, setType] = useState(mapExt[ext] || FALLBACK);
-  useEffect(() => { setType(mapExt[ext] || FALLBACK); }, [ext]);
+  const type = "combo";
+  const showWarning = false;
+  const optMeta = null;
+  const FALLBACK_LABEL = "";
 
   // ── Agregasi berdasarkan groupBy ────────────────────────
   const groupedData = useMemo(() => {
@@ -722,18 +695,10 @@ export function TrendChart({
 // ── 3. DistributionChart ───────────────────────────────────
 function fmtCompVal(v, unit) {
   const n = Number(v) || 0;
-  // Angka spesifik; hanya ringkas bila ekstrem (>= 100 juta) agar 1 layar
-  const abs = Math.abs(n);
-  let s;
-  if (abs >= 100_000_000) {
-    s = n.toLocaleString("id-ID", { maximumFractionDigits: 0 });
-  } else if (abs >= 1000) {
-    s = n.toLocaleString("id-ID", { maximumFractionDigits: 0 });
-  } else if (abs >= 100) {
-    s = n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  } else {
-    s = n.toLocaleString("id-ID", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
-  }
+  const s = n.toLocaleString("id-ID", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   return unit ? `${s} ${unit}` : s;
 }
 
@@ -853,25 +818,10 @@ export function DistributionChart({
   maxItems = 5,
 }) {
   const { theme } = useTheme();
-  const { getChartType } = useChartType();
-  const mapExt = {
-    pie: "pie",
-    donut: "donut",
-    bar: "vbar",
-    pie_bar: "hbar",
-    horizontal_bar: "hbar",
-    ranking_bar: "hbar",
-    ranking_table: "table",
-    table: "table",
-  };
-  const FALLBACK = "donut";
-  const FALLBACK_LABEL = "Donut Chart";
-  const ext = getChartType(slotId, "pie");
-  const optMeta = CHART_TYPE_OPTIONS.find((o) => o.id === ext);
-  const showWarning =
-    !Object.prototype.hasOwnProperty.call(mapExt, ext) || optMeta?.status === "skeleton";
-  const [type, setType] = useState(mapExt[ext] || FALLBACK);
-  useEffect(() => { setType(mapExt[ext] || FALLBACK); }, [ext]);
+  const type = "pie";
+  const showWarning = false;
+  const optMeta = null;
+  const FALLBACK_LABEL = "";
 
   const gridStroke = theme === "dark" ? "#334155" : "#E2E8F0";
   const cursorFill = theme === "dark" ? "rgba(148,163,184,0.08)" : "rgba(148,163,184,0.06)";
@@ -1027,24 +977,10 @@ export function RankingChart({
   labelMaxLen = null,
 }) {
   const { theme } = useTheme();
-  const { getChartType } = useChartType();
-  const mapExt = {
-    ranking_bar: "hbar",
-    ranking_table: "table",
-    table: "table",
-    horizontal_bar: "hbar",
-    bar: "vbar",
-    pie: "pie",
-    donut: "donut",
-  };
-  const FALLBACK = "hbar";
-  const FALLBACK_LABEL = "Ranking Bar";
-  const ext = getChartType(slotId, "ranking_bar");
-  const optMeta = CHART_TYPE_OPTIONS.find((o) => o.id === ext);
-  const showWarning =
-    !Object.prototype.hasOwnProperty.call(mapExt, ext) || optMeta?.status === "skeleton";
-  const [type, setType] = useState(mapExt[ext] || FALLBACK);
-  useEffect(() => { setType(mapExt[ext] || FALLBACK); }, [ext]);
+  const type = "hbar";
+  const showWarning = false;
+  const optMeta = null;
+  const FALLBACK_LABEL = "";
 
   const gridStroke = theme === "dark" ? "#334155" : "#E2E8F0";
   const tickColor = theme === "dark" ? "#94A3B8" : "#64748B";
@@ -1137,14 +1073,14 @@ export function RankingChart({
         <div className="flex justify-between gap-3 text-xs mb-0.5">
           <span className="text-slate-500 dark:text-[#94A3B8]">Stok</span>
           <span className="font-bold tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-            {Number(row.value || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+            {Number(row.value || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
         {row.capacity != null && row.capacity > 0 && (
           <div className="flex justify-between gap-3 text-xs mb-0.5">
             <span className="text-slate-500 dark:text-[#94A3B8]">Kapasitas</span>
             <span className="font-bold tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-              {Number(row.capacity).toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+              {Number(row.capacity).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
         )}
@@ -1160,7 +1096,7 @@ export function RankingChart({
                     : "text-emerald-600 dark:text-emerald-400"
               }`}
           >
-            {Math.round(row.utilPct || 0)}%
+            {(Number(row.utilPct) || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%
           </span>
         </div>
       </div>

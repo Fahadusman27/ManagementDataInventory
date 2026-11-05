@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"time"
 
 	"backend/model"
@@ -10,6 +12,7 @@ import (
 
 type FGRollRepository interface {
 	GetInventoryFGRoll(ctx context.Context, dariTanggal, sampaiTanggal time.Time) ([]model.InventoryFGRoll, error)
+	GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error)
 }
 
 type fgRollRepository struct {
@@ -62,4 +65,42 @@ func (r *fgRollRepository) GetInventoryFGRoll(ctx context.Context, dariTanggal, 
 	}
 
 	return results, rows.Err()
+}
+
+// GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
+func (r *fgRollRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
+	query := `SELECT TOP 1 Kapasitas FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+	var raw interface{}
+	err := r.db.QueryRowContext(ctx, query, strings.TrimSpace(tipe)).Scan(&raw)
+	if err != nil {
+		// Fallback tanpa skema dbo jika tabel berada pada skema selain dbo
+		fallbackQuery := `SELECT TOP 1 Kapasitas FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, strings.TrimSpace(tipe)).Scan(&raw)
+		if errFallback != nil {
+			return 0, err
+		}
+	}
+
+	switch v := raw.(type) {
+	case float64:
+		return v, nil
+	case float32:
+		return float64(v), nil
+	case int64:
+		return float64(v), nil
+	case int32:
+		return float64(v), nil
+	case int:
+		return float64(v), nil
+	case []byte:
+		var f float64
+		fmt.Sscanf(string(v), "%f", &f)
+		return f, nil
+	case string:
+		var f float64
+		fmt.Sscanf(v, "%f", &f)
+		return f, nil
+	default:
+		return 0, fmt.Errorf("tipe tidak dikenal untuk Kapasitas: %T", raw)
+	}
 }

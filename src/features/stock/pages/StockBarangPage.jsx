@@ -12,7 +12,6 @@ import GroupFilter, { GroupEmptyState } from "../../../shared/components/GroupFi
 import { matchGroup } from "../../../shared/data/groupingConfig";
 import { useDateRange } from "../../../shared/context/DateRangeContext";
 import { usePresentation } from "../../../shared/context/PresentationContext";
-import { useChartType } from "../../../shared/context/ChartTypeContext";
 import {
   RefreshCw,
   AlertTriangle,
@@ -280,7 +279,6 @@ export default function StockBarangPage({
   showDeptUsage: _showDeptUsage = false,
 }) {
   const { startDate, endDate, registerPageFilters, chartGroupBy } = useDateRange();
-  const { registerChartSlots } = useChartType();
 
   const [rawData, setRawData] = useState([]);
   const [overOneYearAlerts, setOverOneYearAlerts] = useState([]);
@@ -335,19 +333,6 @@ export default function StockBarangPage({
     ];
     registerPageFilters?.(opts);
   }, [registerPageFilters, hasSafetyStock, isChemical, tipe]);
-
-  // Register chart slots
-  useEffect(() => {
-    registerChartSlots?.([
-      { id: "chart-movement", label: hasSafetyStock ? "End vs Safety Stock" : "Movement In/Out", category: "trend", defaultType: "combo" },
-      { id: "chart-pie", label: "Komposisi by Group", category: "pie", defaultType: "pie" },
-      { id: "chart-trend", label: "Inventory Trend", category: "trend", defaultType: "combo" },
-      ...(isChemical
-        ? [{ id: "chart-location", label: "End Stock by Lokasi", category: "ranking", defaultType: "horizontal_bar" }]
-        : [{ id: "chart-aging", label: "Aging Stock", category: "pie", defaultType: "pie" }]
-      ),
-    ]);
-  }, [registerChartSlots, hasSafetyStock, isChemical]);
 
   // Load data
   const loadData = useCallback((force = false) => {
@@ -638,14 +623,14 @@ export default function StockBarangPage({
 
   const fmtQty = (n) =>
     qty(n).toLocaleString("id-ID", {
-      maximumFractionDigits: qtyUnit === "ton" ? 2 : 0,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
 
   const fmtVal = (n) =>
     valMultiplier(n).toLocaleString("id-ID", {
-      maximumFractionDigits: valUnit === "juta" ? 2 : 0,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
 
   // Filtered data
@@ -1522,7 +1507,7 @@ export default function StockBarangPage({
           const isUnsafe = gap < -0.01;
           return (
             <span className={`font-bold tabular-nums ${isUnsafe ? "text-red-600 dark:text-red-400" : "text-blue-600 dark:text-blue-400"}`}>
-              {gap.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+              {gap.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           );
         },
@@ -2921,10 +2906,9 @@ function SummaryCard({ title, qty, val, qtyLabel, valLabel, color, emptyIfZero, 
   const isEmpty = emptyIfZero && (!primary || primary === 0);
   const absPrimary = Math.abs(Number(primary) || 0);
   const fmt = (n) => {
-    const a = Math.abs(Number(n) || 0);
     return Number(n).toLocaleString("id-ID", {
-      maximumFractionDigits: a >= 100 ? 0 : 2,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
   };
 
@@ -3084,13 +3068,13 @@ function AgingByGroupPanel({
                               background: colors[k],
                               minWidth: pct > 0 && pct < 1.2 ? "2px" : undefined,
                             }}
-                            title={`${labels[k]}: ${v.toLocaleString("id-ID", { maximumFractionDigits: 1 })} ${qtyLabel}`}
+                            title={`${labels[k]}: ${v.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${qtyLabel}`}
                           />
                         );
                       })}
                     </div>
                     <div className="w-[40px] sm:w-[48px] flex-shrink-0 text-[8px] sm:text-[9px] tabular-nums text-slate-500 dark:text-[#94A3B8] text-right">
-                      {total.toLocaleString("id-ID", { maximumFractionDigits: 0 })}
+                      {total.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                 );
@@ -3292,10 +3276,10 @@ function EndVsSafetyTable({
                       {row.group}
                     </td>
                     <td className="px-1.5 py-1 text-right tabular-nums font-medium">
-                      {Number(row.endQty).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      {Number(row.endQty).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-1.5 py-1 text-right tabular-nums">
-                      {Number(row.safetyQty).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      {Number(row.safetyQty).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td
                       className={`px-1.5 py-1 text-right tabular-nums font-bold ${isUnsafe
@@ -3303,7 +3287,7 @@ function EndVsSafetyTable({
                         : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                         }`}
                     >
-                      {Number(row.gap).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      {Number(row.gap).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-1.5 py-1 text-center">
                       <span
@@ -3325,10 +3309,10 @@ function EndVsSafetyTable({
               <tr className="border-t-2 border-slate-200 dark:border-[#334155] bg-slate-50/80 dark:bg-slate-800/40 font-bold">
                 <td className="px-1.5 py-1 text-slate-600 dark:text-[#94A3B8] uppercase text-[8px] tracking-wide">Total</td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-                  {totals.endQty.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  {totals.endQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-                  {totals.safetyQty.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  {totals.safetyQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 {!hideGapStatus && (
                   <td
@@ -3337,7 +3321,7 @@ function EndVsSafetyTable({
                       : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                       }`}
                   >
-                    {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                    {totals.gap.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                 )}
                 {!hideGapStatus && <td />}
@@ -3453,10 +3437,10 @@ function DrillItemPanel({
                       </td>
                     )}
                     <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
-                      {Number(row.endQty).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      {Number(row.endQty).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
-                      {Number(row.endVal || 0).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                      {Number(row.endVal || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     {!hideGapStatus && (
                       <td
@@ -3465,7 +3449,7 @@ function DrillItemPanel({
                           : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                           }`}
                       >
-                        {Number(row.gap).toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                        {Number(row.gap).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                     )}
                     {!hideGapStatus && (
@@ -3493,10 +3477,10 @@ function DrillItemPanel({
                   Total
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-                  {totals.endQty.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  {totals.endQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
-                  {totals.endVal.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                  {totals.endVal.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 {!hideGapStatus && (
                   <td
@@ -3505,7 +3489,7 @@ function DrillItemPanel({
                       : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                       }`}
                   >
-                    {totals.gap.toLocaleString("id-ID", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}
+                    {totals.gap.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                 )}
                 {!hideGapStatus && <td />}
@@ -3559,16 +3543,16 @@ function ChemicalExpiryPanel({
               >
                 <td className="px-1.5 py-1 font-semibold text-slate-800 dark:text-[#F8FAFC]">{b.label}</td>
                 <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
-                  {b.qty.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
+                  {b.qty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-500">
-                  {b.qtyPct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
+                  {b.qtyPct.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
-                  {b.val.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
+                  {b.val.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-500">
-                  {b.valPct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%
+                  {b.valPct.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%
                 </td>
               </tr>
             ))}
@@ -3607,10 +3591,10 @@ function BelowSafetyPanel({ rows = [], qtyLabel, title }) {
                   <td className="px-1.5 py-1 font-medium text-slate-800 dark:text-[#F8FAFC] max-w-[100px] truncate" title={r.nama}>
                     {r.nama}
                   </td>
-                  <td className="px-1.5 py-1 text-right tabular-nums">{r.endQty.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</td>
-                  <td className="px-1.5 py-1 text-right tabular-nums">{r.safetyQty.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</td>
+                  <td className="px-1.5 py-1 text-right tabular-nums">{r.endQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td className="px-1.5 py-1 text-right tabular-nums">{r.safetyQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   <td className="px-1.5 py-1 text-right tabular-nums font-bold bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400">
-                    {r.gap.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+                    {r.gap.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="px-1.5 py-1 text-center">
                     <span className="inline-flex px-1.5 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wide border bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-800">
@@ -3662,15 +3646,15 @@ function SafetyStockDetailTable({ rows = [], qtyLabel, title, groupName }) {
                       {r.nama}
                     </td>
                     <td className="px-1.5 py-1 text-slate-500">{r.sat || qtyLabel}</td>
-                    <td className="px-1.5 py-1 text-right tabular-nums">{r.endQty.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</td>
-                    <td className="px-1.5 py-1 text-right tabular-nums">{r.safetyQty.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</td>
+                    <td className="px-1.5 py-1 text-right tabular-nums">{r.endQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="px-1.5 py-1 text-right tabular-nums">{r.safetyQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td
                       className={`px-1.5 py-1 text-right tabular-nums font-bold ${isUnsafe
                         ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400"
                         : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
                         }`}
                     >
-                      {r.gap.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+                      {r.gap.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-1.5 py-1 text-center">
                       <span

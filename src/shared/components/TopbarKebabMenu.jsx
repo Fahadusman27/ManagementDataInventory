@@ -4,7 +4,6 @@ import {
   Sun,
   Moon,
   Target,
-  BarChart3,
   RotateCcw,
   Presentation,
   LogOut,
@@ -15,11 +14,6 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useDateRange } from "../context/DateRangeContext";
 import { usePresentation } from "../context/PresentationContext";
-import {
-  useChartType,
-  CHART_TYPE_OPTIONS,
-  SLOT_ALLOWED_TYPES,
-} from "../context/ChartTypeContext";
 
 export default function TopbarKebabMenu() {
   const [open, setOpen] = useState(false);
@@ -38,17 +32,6 @@ export default function TopbarKebabMenu() {
 
   // Date Range Context (Target Filter)
   const { filterTarget, setFilterTarget, filterTargetOptions, targetRanges, resetTargetRange } = useDateRange();
-
-  // Chart Type Context
-  const {
-    slots,
-    activeSlot,
-    setActiveSlot,
-    overrides,
-    setChartType,
-    getChartType,
-    clearOverride,
-  } = useChartType();
 
   // Close on click outside or Escape
   useEffect(() => {
@@ -80,27 +63,7 @@ export default function TopbarKebabMenu() {
   );
   const isTargetFiltered = !isPPIC && filterTarget !== "all";
   const hasTargetOverrides = !isPPIC && targetRanges && Object.keys(targetRanges).length > 0;
-
-  // Chart Type Switcher calculations
-  const selectedSlot = useMemo(
-    () => slots.find((s) => s.id === activeSlot),
-    [slots, activeSlot]
-  );
-
-  const currentTypeId = activeSlot
-    ? getChartType(activeSlot, selectedSlot?.defaultType || "bar")
-    : null;
-
-  const allowedTypes = useMemo(() => {
-    if (!selectedSlot) return [];
-    const category = selectedSlot.category || "default";
-    const allowedIds =
-      SLOT_ALLOWED_TYPES[category] || SLOT_ALLOWED_TYPES.default || [];
-    return CHART_TYPE_OPTIONS.filter((o) => allowedIds.includes(o.id));
-  }, [selectedSlot]);
-
-  const hasChartOverrides = Object.keys(overrides).length > 0;
-  const isCustomized = isTargetFiltered || hasTargetOverrides || hasChartOverrides;
+  const isCustomized = isTargetFiltered || hasTargetOverrides;
 
   return (
     <div className="relative flex-shrink-0" ref={menuRef}>
@@ -315,81 +278,7 @@ export default function TopbarKebabMenu() {
             )}
           </div>
 
-          {/* ── 3. Kustomisasi Tipe Grafik ── */}
-          {slots && slots.length > 0 && (
-            <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#12181F]/60 border border-slate-200/60 dark:border-[#334155]/60">
-              <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-[#F8FAFC]">
-                  <BarChart3 size={13} className="text-brand-blue dark:text-brand-blue-dark" />
-                  <span>Tipe Visualisasi Grafik</span>
-                </div>
-                {hasChartOverrides && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-bold">
-                    Custom
-                  </span>
-                )}
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-[#94A3B8] mb-1.5 leading-tight">
-                Ubah bentuk visual chart pada halaman ini:
-              </p>
-
-              <div className="space-y-1.5">
-                {/* Pilih Chart Slot */}
-                <div>
-                  <label className="text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8] block mb-0.5">
-                    1. Pilih Grafik:
-                  </label>
-                  <select
-                    value={activeSlot || ""}
-                    onChange={(e) => setActiveSlot(e.target.value || null)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[11px] font-medium text-slate-800 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-brand-blue/40 cursor-pointer"
-                  >
-                    <option value="">-- Pilih Grafik --</option>
-                    {slots.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label} {overrides[s.id] ? " (Custom)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Pilih Tipe Visualisasi */}
-                {activeSlot && (
-                  <div className="pt-1.5 border-t border-slate-200/60 dark:border-[#334155]/60 animate-fade-in">
-                    <div className="flex items-center justify-between mb-0.5">
-                      <label className="text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8] block">
-                        2. Bentuk Visualisasi:
-                      </label>
-                      {overrides[activeSlot] && (
-                        <button
-                          type="button"
-                          onClick={() => clearOverride(activeSlot)}
-                          className="text-[9px] text-brand-blue dark:text-brand-blue-dark font-medium hover:underline cursor-pointer"
-                        >
-                          Reset Tipe
-                        </button>
-                      )}
-                    </div>
-                    <select
-                      value={currentTypeId || ""}
-                      onChange={(e) => {
-                        if (e.target.value) setChartType(activeSlot, e.target.value);
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-brand-blue/40 dark:border-brand-blue-dark/40 bg-white dark:bg-[#1E293B] text-[11px] font-semibold text-brand-blue dark:text-brand-blue-dark focus:outline-hidden focus:ring-2 focus:ring-brand-blue/40 cursor-pointer"
-                    >
-                      {allowedTypes.map((t) => (
-                        <option key={t.id} value={t.id} disabled={t.status === "skeleton"}>
-                          {t.icon} {t.label} ({t.group}) {t.status === "skeleton" ? " [Soon]" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ── 4. Profil Akun & Tombol Logout ── */}
+          {/* ── 3. Profil Akun & Tombol Logout ── */}
           <div className="pt-2 border-t border-slate-200/60 dark:border-[#334155]/60 space-y-2">
             {user && (
               <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#12181F]/70 border border-slate-200/60 dark:border-[#334155]/60">

@@ -74,13 +74,46 @@ func RegisterFGRollRoutes(r chi.Router, fgRollSvc service.FGRollService, dashSvc
 			return
 		}
 
-		const FGRollCapacityTon = 5000.0
+		capTon := fgRollSvc.GetWarehouseCapacity(r.Context(), "FG Roll")
+		if capTon <= 0 {
+			capTon = 5000.0
+		}
+		FGRollCapacityTon := capTon
 		const FGRollCapacityRpJt = 25000.0
+
+		// Batasi perhitungan end stock warehouse util hanya pada tanggal = end date
+		endDateStr := end.Format("2006-01-02")
+		hasEndDate := false
+		for _, row := range data {
+			if row.Tanggal.Valid && row.Tanggal.Time.Format("2006-01-02") == endDateStr {
+				hasEndDate = true
+				break
+			}
+		}
+
+		targetDateStr := endDateStr
+		if !hasEndDate && len(data) > 0 {
+			latest := ""
+			for _, row := range data {
+				if row.Tanggal.Valid {
+					tStr := row.Tanggal.Time.Format("2006-01-02")
+					if tStr > latest {
+						latest = tStr
+					}
+				}
+			}
+			if latest != "" {
+				targetDateStr = latest
+			}
+		}
+
 		var totalEndKg float64
 		var totalEndRp float64
 		for _, row := range data {
-			totalEndKg += row.EndStock.Float64
-			totalEndRp += row.EndStockRp.Float64
+			if row.Tanggal.Valid && row.Tanggal.Time.Format("2006-01-02") == targetDateStr {
+				totalEndKg += row.EndStock.Float64
+				totalEndRp += row.EndStockRp.Float64
+			}
 		}
 		totalEndTon := totalEndKg / 1000.0
 		totalEndRpJt := totalEndRp / 1_000_000.0
@@ -96,6 +129,7 @@ func RegisterFGRollRoutes(r chi.Router, fgRollSvc service.FGRollService, dashSvc
 		}
 		warehouseUtil := map[string]interface{}{
 			"tipe":             "FG Roll",
+			"targetDate":       targetDateStr,
 			"maxCapacityTon":   FGRollCapacityTon,
 			"maxCapacityRpJt":  FGRollCapacityRpJt,
 			"totalEndStockTon": totalEndTon,

@@ -16,8 +16,8 @@ func LoadConfig() *Config {
 	LoadEnv()
 
 	return &Config{
-		AppPort:   GetEnv("PORT", "8080"),
-		DBHost:    GetEnv("DB_HOST", "172.16.1.7"),
+		AppPort:   GetEnv("PORT", "9988"),
+		DBHost:    GetEnv("DB_HOST", "172.16.1.11"),
 		DBPort:    GetEnv("DB_PORT", "1433"),
 		DBUser:    GetEnv("DB_USER", "sa"),
 		DBPass:    GetEnv("DB_PASS", ""),

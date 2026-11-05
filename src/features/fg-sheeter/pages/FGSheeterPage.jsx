@@ -4,7 +4,6 @@ import { MovementChart, TrendChart, DistributionChart, RankingChart } from "../.
 import DataTable from "../../../shared/components/charts/DataTable";
 import { fmtChartDate, getDatesInRange, getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
 import { useDateRange } from "../../../shared/context/DateRangeContext";
-import { useChartType } from "../../../shared/context/ChartTypeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
 import { apiUrl } from "../../../config/api";
@@ -123,8 +122,10 @@ async function fetchFGSheeter({ startDate, endDate, signal, force = false }) {
   }
   const json = await res.json();
   const data = Array.isArray(json.data) ? json.data : [];
-  clientCache.set(cacheKey, data);
-  return data;
+  const warehouseUtil = json.warehouseUtil || null;
+  const result = { data, warehouseUtil };
+  clientCache.set(cacheKey, result);
+  return result;
 }
 
 // ── Multi Select Dropdown ──────────────────────────────────
@@ -196,7 +197,6 @@ function MultiSelect({ label, options, selected, onChange }) {
 export default function FGSheeterPage() {
   const { theme } = useTheme();
   const { startDate, endDate, filterTarget, registerPageFilters, chartGroupBy } = useDateRange();
-  const { registerChartSlots } = useChartType();
 
   const [rawData, setRawData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -211,11 +211,11 @@ export default function FGSheeterPage() {
   const [qtyUnit, setQtyUnit] = useState("ton");
   // Unit nilai: "rp" | "juta"
   const [valUnit, setValUnit] = useState("juta");
-  // Satuan chart Komposisi End Stock: Ton (qty) | Juta (nilai Rp)
+  // Satuan chart Komposisi (End Stock, Stock Aging, Location): Ton | kg | pack | Juta | Rp (tersambung dengan filter atas)
   const [compositionUnit, setCompositionUnit] = useState("ton");
-  // Aging filter & unit
-  const [selectedAging, setSelectedAging] = useState("ALL");
-  const [agingUnit, setAgingUnit] = useState("ton");
+
+  // Warehouse capacity dari tabel t_WRHCapacity (where Tipe = 'FG Sheeter')
+  const [wrhCapacity, setWrhCapacity] = useState(5000);
 
   // Register filter targets for TargetFilterDropdown
   useEffect(() => {
@@ -223,22 +223,11 @@ export default function FGSheeterPage() {
       { id: "chart-movement", label: "Daily Movement", type: "chart" },
       { id: "chart-pie", label: "Komposisi End Stock", type: "chart" },
       { id: "chart-trend", label: "Daily Inventory Trend", type: "chart" },
-      { id: "chart-location", label: "Komposisi by Location", type: "chart" },
+      { id: "chart-location", label: "Komposisi by Location · Warehouse Util.", type: "chart" },
       { id: "chart-aging", label: "Komposisi Stock Aging", type: "chart" },
       { id: "table-detail", label: "Tabel Transaksi", type: "table" },
     ]);
   }, [registerPageFilters]);
-
-  // Register chart slots untuk Topbar Chart Type Switcher
-  useEffect(() => {
-    registerChartSlots?.([
-      { id: "chart-movement", label: "Daily Movement", category: "movement", defaultType: "bar" },
-      { id: "chart-pie", label: "Komposisi End Stock", category: "pie", defaultType: "pie" },
-      { id: "chart-trend", label: "Daily Inventory Trend", category: "trend", defaultType: "combo" },
-      { id: "chart-location", label: "Komposisi by Location", category: "ranking", defaultType: "horizontal_bar" },
-      { id: "chart-aging", label: "Komposisi Stock Aging", category: "pie", defaultType: "pie" },
-    ]);
-  }, [registerChartSlots]);
 
   // Fetch
   const loadData = useCallback((force = false) => {
@@ -247,8 +236,12 @@ export default function FGSheeterPage() {
     setError(null);
 
     fetchFGSheeter({ startDate, endDate, signal: controller.signal, force })
-      .then((rows) => {
+      .then((res) => {
+        const rows = Array.isArray(res) ? res : res.data || [];
         setRawData(rows);
+        if (res?.warehouseUtil && typeof res.warehouseUtil.maxCapacityTon === "number" && res.warehouseUtil.maxCapacityTon > 0) {
+          setWrhCapacity(res.warehouseUtil.maxCapacityTon);
+        }
         setLoading(false);
       })
       .catch((err) => {
@@ -297,11 +290,18 @@ export default function FGSheeterPage() {
       const endPack = num(r.EndStock_Pack);
       const endKg = num(r.EndStock_Kg);
 
-      // Nilai rupiah (0 jika API belum kirim field)
-      const beginRp = num(r.BeginStock_Rp ?? r.begin_rp ?? r.Begin_RP ?? r.BeginRp);
-      const endRp = num(r.EndStock_Rp ?? r.end_rp ?? r.End_RP ?? r.EndRp ?? r.Nilai ?? r.nilai);
-      const inRp = num(r.In_Rp ?? r.in_rp ?? r.StockIn_Rp ?? r.InRp);
-      const outRp = num(r.Out_Rp ?? r.out_rp ?? r.StockOut_Rp ?? r.OutRp);
+      // Nilai rupiah
+      const beginRp = num(r.BeginStock_Rp ?? r.begin_stock_rp ?? r.begin_rp ?? r.Begin_RP ?? r.BeginRp);
+      const inPRD_Rp = num(r.InPRD_Rp ?? r.in_prd_rp ?? r.InPRDRp);
+      const inRET_Rp = num(r.InRET_Rp ?? r.in_ret_rp ?? r.InRETRp);
+      const inUDG_Rp = num(r.InUDG_Rp ?? r.in_udg_rp ?? r.InUDGRp);
+      const inRp = inPRD_Rp + inRET_Rp + inUDG_Rp;
+
+      const outSALE_Rp = num(r.OutSALE_Rp ?? r.out_sale_rp ?? r.OutSALERp);
+      const outUDG_Rp = num(r.OutUDG_Rp ?? r.out_udg_rp ?? r.OutUDGRp ?? r.InUDG_Rp ?? r.in_udg_rp ?? r.InUDGRp);
+      const outRp = outSALE_Rp + outUDG_Rp;
+
+      const endRp = num(r.EndStock_Rp ?? r.end_stock_rp ?? r.end_rp ?? r.End_RP ?? r.EndRp ?? r.Nilai ?? r.nilai);
 
       // Stock In = InPRD + InUDG + InRET
       const stockInPallet = inPRD_Pallet + inUDG_Pallet + inRET_Pallet;
@@ -482,7 +482,8 @@ export default function FGSheeterPage() {
     const raw = Number(v) || 0;
     const n = Math.abs(raw) < 0.0001 ? 0 : raw;
     return n.toLocaleString("id-ID", {
-      maximumFractionDigits: qtyUnit === "kg" || qtyUnit === "ton" ? 2 : 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
   };
 
@@ -494,9 +495,9 @@ export default function FGSheeterPage() {
       const n = Math.abs(raw) < 0.0001 ? 0 : raw;
       if (valUnit === "juta") {
         const j = Math.abs(n / 1_000_000) < 0.0001 ? 0 : n / 1_000_000;
-        return `Rp ${j.toLocaleString("id-ID", { maximumFractionDigits: 1 })} Jt`;
+        return `Rp ${j.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Jt`;
       }
-      return `Rp ${n.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+      return `Rp ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     },
     [valUnit]
   );
@@ -526,8 +527,8 @@ export default function FGSheeterPage() {
     }
 
     const dates = filteredByDate.map((r) => r.tanggal).filter(Boolean).sort();
-    const minDate = dates.at(0);  // tanggal terkecil → untuk begin stock
-    const maxDate = dates.at(-1); // tanggal terbesar → untuk end stock
+    const minDate = startDate && dates.includes(startDate) ? startDate : dates.at(0);  // hari awal
+    const maxDate = endDate && dates.includes(endDate) ? endDate : dates.at(-1);       // hari akhir
 
     // Cek apakah item berumur > 1 tahun (365 hari) dari tanggal referensi (maxDate)
     const isOverOneYear = (item, refDateStr) => {
@@ -571,19 +572,21 @@ export default function FGSheeterPage() {
     let inPallet = 0;
     let outPallet = 0;
     let agedPallet = 0;
+    let endKgTotal = 0;
 
     filteredByDate.forEach((r) => {
-      // Begin stock: ambil dari tanggal PERTAMA (terkecil) dalam range
+      // Begin stock: ambil dari tanggal PERTAMA (hari awal) dalam range
       if (r.tanggal === minDate) {
         begin += getQty(r, "begin");
         beginVal += r.beginRp || 0;
         beginPallet += r.beginPallet || 0;
       }
-      // End stock + aging: ambil dari tanggal TERAKHIR (terbesar) dalam range
+      // End stock + aging: ambil dari tanggal TERAKHIR (hari akhir) dalam range
       if (r.tanggal === maxDate) {
         const endQ = getQty(r, "end");
         end += endQ;
         endVal += r.endRp || 0;
+        endKgTotal += r.endKg || 0;
         endPallet += r.endPallet || 0;
         if (endQ > 0 && isOverOneYear(r, maxDate)) {
           aged += endQ;
@@ -619,8 +622,17 @@ export default function FGSheeterPage() {
       inPallet,
       outPallet,
       agedPallet,
+      endKgTotal,
     };
   }, [filteredByDate, getQty]);
+
+  // ── Warehouse Utilization ─────────────────────────────────
+  const warehouseUtil = useMemo(() => {
+    const cap = wrhCapacity > 0 ? wrhCapacity : 5000;
+    const endTon = (summary.endKgTotal || 0) / 1000;
+    const pct = cap > 0 ? (endTon / cap) * 100 : 0;
+    return { endTon, capacity: cap, pct };
+  }, [summary.endKgTotal, wrhCapacity]);
 
   // ── Chart data ───────────────────────────────────────────
   // Group lokasi: "A1-01", "A1-02" → "A1"
@@ -632,102 +644,70 @@ export default function FGSheeterPage() {
     return s;
   };
 
+  // ── Helper Satuan Komposisi (diselaraskan dengan filter bagian atas) ──
+  const compositionUnitLabel = useMemo(() => {
+    if (compositionUnit === "juta") return "Juta Rp";
+    if (compositionUnit === "rp") return "Rp";
+    if (compositionUnit === "kg") return "kg";
+    if (compositionUnit === "pack") return "Pack";
+    return "Ton";
+  }, [compositionUnit]);
+
+  const getCompositionVal = useCallback(
+    (row) => {
+      if (compositionUnit === "juta") return (row.endRp || 0) / 1_000_000;
+      if (compositionUnit === "rp") return row.endRp || 0;
+      if (compositionUnit === "kg") return row.endKg || 0;
+      if (compositionUnit === "pack") return row.endPack || 0;
+      return (row.endKg || 0) / 1000; // Ton
+    },
+    [compositionUnit]
+  );
+
   // Komposisi End Stock by Location (horizontal bar)
-  // Group: "A1-01","A1-02" → "A1" | satuan = compositionUnit
+  // Group: "A1-01","A1-02" → "A1" | satuan = compositionUnit | dibatasi tanggal = endDate (seperti scorecard)
   const locationData = useMemo(() => {
     const data = getDataFor("chart-location");
+    const targetDate =
+      endDate && data.some((r) => r.tanggal === endDate)
+        ? endDate
+        : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
+
     const map = {};
     data.forEach((r) => {
+      if (targetDate && r.tanggal !== targetDate) return;
       const key = groupLokasi(r.lokasi);
-      const v =
-        compositionUnit === "juta"
-          ? (r.endRp || 0) / 1_000_000
-          : getQty(r, "end");
+      const v = getCompositionVal(r);
       map[key] = (map[key] || 0) + v;
     });
     return Object.entries(map)
-      .map(([label, value]) => ({ label, value }))
+      .map(([label, value]) => ({ label, value: Number(value.toFixed(2)) }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [getDataFor, getQty, compositionUnit]);
+  }, [getDataFor, getCompositionVal, endDate]);
 
-  // Komposisi Stock Aging (1–12 bln)
-  const agingUnitLabel = agingUnit === "juta" ? "Juta Rp" : "Ton";
+  // Komposisi Stock Aging (1–12 bln) | dibatasi tanggal = endDate (seperti scorecard)
   const agingPieData = useMemo(() => {
     const data = getDataFor("chart-aging");
-    const refIso = endDate || null;
-    const only = selectedAging && selectedAging !== "ALL" ? selectedAging : null;
+    const targetDate =
+      endDate && data.some((r) => r.tanggal === endDate)
+        ? endDate
+        : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
+
+    const refIso = targetDate || endDate || null;
     const map = {};
     data.forEach((r) => {
+      if (targetDate && r.tanggal !== targetDate) return;
       const months = parseAgingMonths(r, refIso);
       const label = agingBucketLabel(months);
       if (!label) return;
-      if (only && label !== only) return;
-      const v =
-        agingUnit === "juta"
-          ? (r.endRp || 0) / 1_000_000
-          : getQty(r, "end");
+      const v = getCompositionVal(r);
       map[label] = (map[label] || 0) + v;
     });
-    const names = only ? [only] : AGING_BUCKETS;
-    return names
-      .map((name) => ({ name, value: map[name] || 0 }))
+    return AGING_BUCKETS
+      .map((name) => ({ name, value: Number((map[name] || 0).toFixed(2)) }))
       .filter((d) => d.value > 0);
-  }, [getDataFor, getQty, agingUnit, endDate, selectedAging]);
-
-  const agingIntervalToggle = useMemo(
-    () => (
-      <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap shrink-0">
-        <div className="relative inline-flex items-center" title="Filter interval usia stok">
-          <select
-            id="aging-interval-filter-sheeter"
-            value={selectedAging}
-            onChange={(e) => setSelectedAging(e.target.value)}
-            className="appearance-none cursor-pointer pl-1.5 pr-4 py-0.5 rounded-md border border-slate-200 dark:border-[#334155] bg-slate-50 dark:bg-slate-800 text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-[#E2E8F0] hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-1 focus:ring-brand-blue/40"
-            aria-label="Filter interval aging"
-          >
-            <option value="ALL">Semua</option>
-            {AGING_BUCKETS.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute right-1 text-slate-400 dark:text-[#64748B] text-[8px] leading-none">
-            ▾
-          </span>
-        </div>
-        <div
-          className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[9px] sm:text-[10px] font-semibold shadow-xs shrink-0"
-          role="group"
-          aria-label="Satuan komposisi aging"
-          title="Satuan: Ton (kuantitas) atau Juta Rp (nilai)"
-        >
-          <button
-            type="button"
-            onClick={() => setAgingUnit("ton")}
-            className={`px-1.5 sm:px-2 py-0.5 cursor-pointer transition ${
-              agingUnit === "ton"
-                ? "bg-brand-blue dark:bg-brand-blue-dark text-white"
-                : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-700"
-            }`}
-          >
-            Ton
-          </button>
-          <button
-            type="button"
-            onClick={() => setAgingUnit("juta")}
-            className={`px-1.5 sm:px-2 py-0.5 cursor-pointer transition ${
-              agingUnit === "juta"
-                ? "bg-brand-blue dark:bg-brand-blue-dark text-white"
-                : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-700"
-            }`}
-          >
-            Juta
-          </button>
-        </div>
-      </div>
-    ),
-    [agingUnit, selectedAging]
-  );
+  }, [getDataFor, getCompositionVal, endDate]);
 
 
   const dailyTrend = useMemo(() => {
@@ -849,7 +829,8 @@ export default function FGSheeterPage() {
   const movementScoreActions = useMemo(() => {
     const fmt = (v) =>
       Number(v).toLocaleString("id-ID", {
-        maximumFractionDigits: qtyUnit === "kg" || qtyUnit === "ton" ? 2 : 0,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
       });
     const perDayLabel = `${qtyLabel}/D`;
     return (
@@ -878,63 +859,26 @@ export default function FGSheeterPage() {
     );
   }, [movementAvgScores, qtyUnit, qtyLabel]);
 
-  const compositionUnitLabel = compositionUnit === "juta" ? "Juta Rp" : "Ton";
-
-  const compositionUnitToggle = useMemo(
-    () => (
-      <div
-        className="flex rounded-md border border-slate-200 dark:border-[#334155] overflow-hidden text-[9px] sm:text-[10px] font-semibold shadow-xs"
-        title="Satuan Komposisi End Stock: Ton (kuantitas) atau Juta Rp (nilai)"
-        role="group"
-        aria-label="Satuan komposisi end stock"
-      >
-        <button
-          type="button"
-          onClick={() => setCompositionUnit("ton")}
-          className={`px-1.5 sm:px-2 py-0.5 cursor-pointer transition ${
-            compositionUnit === "ton"
-              ? "bg-brand-blue dark:bg-brand-blue-dark text-white"
-              : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-700"
-          }`}
-          title="Tampilkan proporsi end stock dalam Ton"
-        >
-          Ton
-        </button>
-        <button
-          type="button"
-          onClick={() => setCompositionUnit("juta")}
-          className={`px-1.5 sm:px-2 py-0.5 cursor-pointer transition ${
-            compositionUnit === "juta"
-              ? "bg-brand-blue dark:bg-brand-blue-dark text-white"
-              : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-700"
-          }`}
-          title="Tampilkan proporsi end stock dalam Juta Rupiah"
-        >
-          Juta
-        </button>
-      </div>
-    ),
-    [compositionUnit]
-  );
-
+  // Komposisi End Stock | dibatasi tanggal = endDate (seperti scorecard)
   const pieData = useMemo(() => {
     const data = getDataFor("chart-pie");
+    const targetDate =
+      endDate && data.some((r) => r.tanggal === endDate)
+        ? endDate
+        : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
+
     const map = {};
     data.forEach((r) => {
-      const v =
-        compositionUnit === "juta"
-          ? (r.endRp || 0) / 1_000_000
-          : compositionUnit === "ton"
-            ? (r.endKg || 0) / 1000
-            : getQty(r, "end");
+      if (targetDate && r.tanggal !== targetDate) return;
+      const v = getCompositionVal(r);
       map[r.namaProduk] = (map[r.namaProduk] || 0) + v;
     });
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value }))
+      .map(([name, value]) => ({ name, value: Number(value.toFixed(2)) }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
-  }, [getDataFor, getQty, compositionUnit]);
+  }, [getDataFor, getCompositionVal, endDate]);
 
   const tableData = useMemo(() => {
     return getDataFor("table-detail");
@@ -1043,7 +987,10 @@ export default function FGSheeterPage() {
             {/* Qty: Pack / kg / Ton  (Pallet ditampilkan sebagai badge di SummaryCard) */}
             <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
               <button
-                onClick={() => setQtyUnit("pack")}
+                onClick={() => {
+                  setQtyUnit("pack");
+                  setCompositionUnit("pack");
+                }}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${
                   qtyUnit === "pack"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
@@ -1053,7 +1000,10 @@ export default function FGSheeterPage() {
                 Pack
               </button>
               <button
-                onClick={() => setQtyUnit("kg")}
+                onClick={() => {
+                  setQtyUnit("kg");
+                  setCompositionUnit("kg");
+                }}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${
                   qtyUnit === "kg"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
@@ -1063,7 +1013,10 @@ export default function FGSheeterPage() {
                 kg
               </button>
               <button
-                onClick={() => setQtyUnit("ton")}
+                onClick={() => {
+                  setQtyUnit("ton");
+                  setCompositionUnit("ton");
+                }}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${
                   qtyUnit === "ton"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
@@ -1077,7 +1030,10 @@ export default function FGSheeterPage() {
             {/* Val: Rupiah / Juta */}
             <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
               <button
-                onClick={() => setValUnit("rp")}
+                onClick={() => {
+                  setValUnit("rp");
+                  setCompositionUnit("rp");
+                }}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${
                   valUnit === "rp"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
@@ -1087,7 +1043,10 @@ export default function FGSheeterPage() {
                 Rupiah
               </button>
               <button
-                onClick={() => setValUnit("juta")}
+                onClick={() => {
+                  setValUnit("juta");
+                  setCompositionUnit("juta");
+                }}
                 className={`px-2 py-1 cursor-pointer font-medium transition ${
                   valUnit === "juta"
                     ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
@@ -1167,7 +1126,7 @@ export default function FGSheeterPage() {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
         <SummaryCard
           title="Begin Stock"
           qty={summary.beginQty}
@@ -1203,6 +1162,26 @@ export default function FGSheeterPage() {
           color="green"
           formatRupiah={formatRupiah}
           extra={summary.endPallet}
+        />
+        <SummaryCard
+          title="Warehouse Util."
+          qty={warehouseUtil.pct}
+          qtyLabel="%"
+          color={
+            warehouseUtil.pct >= 100
+              ? "rose"
+              : warehouseUtil.pct >= 90
+                ? "amber"
+                : "blue"
+          }
+          caption={`max.cap: ${warehouseUtil.capacity.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ton`}
+          status={
+            warehouseUtil.pct >= 100
+              ? "Overcapacity"
+              : warehouseUtil.pct >= 90
+                ? "Warning"
+                : "Normal"
+          }
         />
         <SummaryCard
           title={
@@ -1262,11 +1241,16 @@ export default function FGSheeterPage() {
             subtitle={
               compositionUnit === "juta"
                 ? "Proporsi nilai end stock per produk (Juta Rp)"
-                : "Proporsi kuantitas end stock per produk (Ton)"
+                : compositionUnit === "rp"
+                  ? "Proporsi nilai end stock per produk (Rp)"
+                  : compositionUnit === "kg"
+                    ? "Proporsi kuantitas end stock per produk (kg)"
+                    : compositionUnit === "pack"
+                      ? "Proporsi kuantitas end stock per produk (Pack)"
+                      : "Proporsi kuantitas end stock per produk (Ton)"
             }
             unit={compositionUnitLabel}
             slotId="chart-pie"
-            actions={compositionUnitToggle}
           />
         }
         lineCombo={
@@ -1288,11 +1272,28 @@ export default function FGSheeterPage() {
             <div className="min-w-0 min-h-0">
               <RankingChart
                 data={locationData}
-                title="Komposisi by Location"
+                title="Komposisi by Location · Warehouse Util."
+                showDataLabels={true}
+                threshold={
+                  compositionUnit === "juta"
+                    ? 25000
+                    : compositionUnit === "rp"
+                      ? 25000 * 1_000_000
+                      : compositionUnit === "kg"
+                        ? wrhCapacity * 1000
+                        : wrhCapacity
+                }
+                thresholdLabel="Max. Kapasitas"
                 subtitle={
                   compositionUnit === "juta"
                     ? "End stock per lokasi (Juta Rp)"
-                    : "End stock per lokasi (Ton)"
+                    : compositionUnit === "rp"
+                      ? "End stock per lokasi (Rp)"
+                      : compositionUnit === "kg"
+                        ? "End stock per lokasi (kg)"
+                        : compositionUnit === "pack"
+                          ? "End stock per lokasi (Pack)"
+                          : "End stock per lokasi (Ton)"
                 }
                 valueLabel={compositionUnitLabel}
                 slotId="chart-location"
@@ -1304,13 +1305,18 @@ export default function FGSheeterPage() {
                 data={agingPieData}
                 title="Komposisi Stock Aging"
                 subtitle={
-                  agingUnit === "juta"
+                  compositionUnit === "juta"
                     ? "Interval 1–12 bln · Juta Rp"
-                    : "Interval 1–12 bln · Ton"
+                    : compositionUnit === "rp"
+                      ? "Interval 1–12 bln · Rp"
+                      : compositionUnit === "kg"
+                        ? "Interval 1–12 bln · kg"
+                        : compositionUnit === "pack"
+                          ? "Interval 1–12 bln · Pack"
+                          : "Interval 1–12 bln · Ton"
                 }
-                unit={agingUnitLabel}
+                unit={compositionUnitLabel}
                 slotId="chart-aging"
-                actions={agingIntervalToggle}
                 height={96}
               />
             </div>
@@ -1443,7 +1449,7 @@ export default function FGSheeterPage() {
   );
 }
 
-function SummaryCard({ title, qty, val, qtyLabel, color, status, emptyIfZero, formatRupiah, extra }) {
+function SummaryCard({ title, qty, val, qtyLabel, color, status, emptyIfZero, formatRupiah, extra, caption }) {
   const colorMap = {
     blue: "text-brand-blue dark:text-brand-blue-dark",
     green: "text-brand-green dark:text-brand-green-dark",
@@ -1485,11 +1491,16 @@ function SummaryCard({ title, qty, val, qtyLabel, color, status, emptyIfZero, fo
           <span className="text-slate-400 dark:text-slate-500 font-semibold text-sm sm:text-base">–</span>
         ) : (
           <>
-            {cleanQty.toLocaleString("id-ID", { maximumFractionDigits: 2 })}
+            {cleanQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             <span className="text-xs font-medium text-slate-400 dark:text-[#94A3B8] ml-1">{qtyLabel}</span>
           </>
         )}
       </div>
+      {caption && (
+        <div className="mt-0.5 text-[9px] text-slate-400 dark:text-[#94A3B8] leading-tight">
+          {caption}
+        </div>
+      )}
       {isEmpty ? (
         <div className="mt-0.5 text-xs text-slate-400 dark:text-slate-500 italic">
           Kosong (0 {qtyLabel})
@@ -1513,16 +1524,22 @@ function SummaryCard({ title, qty, val, qtyLabel, color, status, emptyIfZero, fo
         </div>
       )}
 
-      {/* Status Balance / Unbalance — di bawah, seperti badge ROLL */}
+      {/* Status Balance / Unbalance / Warehouse */}
       {status != null && (
         <div
           className={`mt-1.5 inline-flex items-center justify-center px-2 sm:px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wide shadow-xs ${
-            status === "balance"
+            status === "balance" || status === "Normal"
               ? "border-blue-400/70 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-              : "border-red-400/70 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400"
+              : status === "Warning"
+                ? "border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400"
+                : "border-red-400/70 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400"
           }`}
         >
-          {status === "balance" ? "Balance" : "Unbalance"}
+          {status === "balance"
+            ? "Balance"
+            : status === "unbalance"
+              ? "Unbalance"
+              : status}
         </div>
       )}
     </div>

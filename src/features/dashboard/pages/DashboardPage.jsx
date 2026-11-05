@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
 import { useDateRange } from "../../../shared/context/DateRangeContext";
-import { useChartType } from "../../../shared/context/ChartTypeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { useAuth } from "../../../shared/context/AuthContext";
 import { MovementChart, DistributionChart } from "../../../shared/components/SwitchableChart";
 import DataTable from "../../../shared/components/charts/DataTable";
+import MaintenanceState from "../../../shared/components/MaintenanceState";
 import { getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
 import { fetchDashboardSummary } from "../services/dashboardService";
 
@@ -34,7 +34,9 @@ function fmtLongDate(iso) {
 
 export default function DashboardOverview() {
   const { theme } = useTheme();
-  const { registerChartSlots } = useChartType();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const [bypassMaintenance, setBypassMaintenance] = useState(false);
 
   const [data, setData] = useState({
     totalFgKg: 0,
@@ -67,14 +69,6 @@ export default function DashboardOverview() {
       { id: "table-activity", label: "Aktivitas Terkini", type: "table" },
     ]);
   }, [registerPageFilters]);
-
-  // Register chart slots untuk Topbar Chart Type Switcher
-  useEffect(() => {
-    registerChartSlots?.([
-      { id: "chart-fg-dist", label: "Komposisi Stok FG", category: "pie", defaultType: "pie" },
-      { id: "chart-in-out", label: "Mutasi In vs Out", category: "movement", defaultType: "bar" },
-    ]);
-  }, [registerChartSlots]);
 
   const loadData = useCallback(() => {
     const controller = new AbortController();
@@ -111,7 +105,8 @@ export default function DashboardOverview() {
 
   const fmtQty = (kg) =>
     qty(kg).toLocaleString("id-ID", {
-      maximumFractionDigits: qtyUnit === "ton" ? 2 : 0,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
 
   // ── Chart Data Preparations ──
@@ -193,7 +188,8 @@ export default function DashboardOverview() {
           <KPICard
             title="Raw Material"
             value={Number(data.stockRawMaterial || 0).toLocaleString("id-ID", {
-              maximumFractionDigits: 1,
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
             })}
             unit="Unit"
             icon={<FlaskConical size={15} />}
@@ -285,9 +281,45 @@ export default function DashboardOverview() {
     </>
   );
 
+  if (!bypassMaintenance) {
+    return (
+      <PageWrapper>
+        <div className="flex flex-col items-center justify-center min-h-[520px]">
+          <MaintenanceState
+            title="Dashboard Overview"
+            description="Halaman Dashboard Overview sedang dalam pemeliharaan sistem. Silakan akses menu Finished Goods (FG Roll & FG Sheeter) atau Material Stock pada sidebar navigasi."
+          />
+          {isAdmin && (
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setBypassMaintenance(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-blue/50 dark:border-brand-blue-dark/50 bg-white dark:bg-[#1E293B] text-brand-blue dark:text-brand-blue-dark text-xs font-semibold hover:bg-brand-blue/5 transition shadow-xs cursor-pointer"
+              >
+                🔓 Akses Administrator (Bypass Maintenance)
+              </button>
+            </div>
+          )}
+        </div>
+      </PageWrapper>
+    );
+  }
+
   return (
     <>
       <PageWrapper>
+        {isAdmin && bypassMaintenance && (
+          <div className="mb-2 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+            <span>⚠️ Dashboard sedang berstatus <strong>Maintenance</strong> untuk user. Anda melihat halaman ini sebagai Administrator.</span>
+            <button
+              type="button"
+              onClick={() => setBypassMaintenance(false)}
+              className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold text-[10px] hover:bg-amber-700 cursor-pointer shadow-xs whitespace-nowrap"
+            >
+              Kembali ke Maintenance
+            </button>
+          </div>
+        )}
         {/* ── Header Filter & Control Toolbar ── */}
         <div className="flex items-center justify-between gap-1.5 flex-wrap p-1.5 sm:p-2 rounded-xl border border-slate-200 dark:border-[#334155] bg-white dark:bg-[#1E293B] shadow-xs">
           <div className="flex items-center gap-1.5">

@@ -3,7 +3,6 @@ import "./index.css";
 import { AuthProvider, useAuth } from "./shared/context/AuthContext";
 import { ThemeProvider } from "./shared/context/ThemeContext";
 import { DateRangeProvider } from "./shared/context/DateRangeContext";
-import { ChartTypeProvider } from "./shared/context/ChartTypeContext";
 import { PresentationProvider, usePresentation } from "./shared/context/PresentationContext";
 import Sidebar from "./shared/components/Sidebar";
 import Topbar from "./shared/components/Topbar";
@@ -225,11 +224,9 @@ export default function App() {
     <AuthProvider>
       <ThemeProvider>
         <DateRangeProvider>
-          <ChartTypeProvider>
-            <PresentationProvider>
-              <AppContent />
-            </PresentationProvider>
-          </ChartTypeProvider>
+          <PresentationProvider>
+            <AppContent />
+          </PresentationProvider>
         </DateRangeProvider>
       </ThemeProvider>
     </AuthProvider>
