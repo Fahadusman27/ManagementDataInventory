@@ -1,0 +1,32 @@
+export function getGeneralColumns() {
+  return [
+    { key: "ItemID", label: "ItemID", type: "code" },
+    { key: "Nama", label: "Nama", type: "text" },
+    { key: "Tipe", label: "Tipe", type: "badge" },
+    { key: "GroupPPIC", label: "GroupPPIC", type: "badge" },
+    { key: "DeptID_SPI", label: "DeptID_SPI", type: "text" },
+    { key: "BeginStock_Unit", label: "BeginStock_Unit", type: "number" },
+    { key: "BeginStock_Rp", label: "BeginStock_Rp", type: "number" },
+    { key: "InBPB_Unit", label: "InBPB_Unit", type: "number" },
+    { key: "InBPB_Rp", label: "InBPB_Rp", type: "number" },
+    { key: "InNota_Unit", label: "InNota_Unit", type: "number" },
+    { key: "InNota_Rp", label: "InNota_Rp", type: "number" },
+    { key: "InRET_Unit", label: "InRET_Unit", type: "number" },
+    { key: "InRET_Rp", label: "InRET_Rp", type: "number" },
+    { key: "OutUSE_Unit", label: "OutUSE_Unit", type: "number" },
+    { key: "OutUSE_Rp", label: "OutUSE_Rp", type: "number" },
+    { key: "OutNota_Unit", label: "OutNota_Unit", type: "number" },
+    { key: "OutNota_Rp", label: "OutNota_Rp", type: "number" },
+    { key: "EndStock_Unit", label: "EndStock_Unit", type: "number" },
+    { key: "EndStock_Rp", label: "EndStock_Rp", type: "number" },
+    { key: "Aging_1_2Month", label: "Aging_1_2Month", type: "number" },
+    { key: "Aging_3_6Month", label: "Aging_3_6Month", type: "number" },
+    { key: "Aging_Over6Month", label: "Aging_Over6Month", type: "number" },
+    { key: "Aging_Undefined", label: "Aging_Undefined", type: "number" },
+    { key: "Aging_1_2MonthRp", label: "Aging_1_2MonthRp", type: "number" },
+    { key: "Aging_3_6MonthRp", label: "Aging_3_6MonthRp", type: "number" },
+    { key: "Aging_Over6MonthRp", label: "Aging_Over6MonthRp", type: "number" },
+    { key: "Aging_UndefinedRp", label: "Aging_UndefinedRp", type: "number" },
+  ];
+}
+

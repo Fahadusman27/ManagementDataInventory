@@ -1,0 +1,107 @@
+// ── Aging Configuration per Category ────────────────────────
+export const AGING_CONFIGS = {
+  B: {
+    title: "Aging Stock (1–6 Bln / 7–12 Bln / >1 Thn)",
+    keys: ["Aging_1_6Month", "Aging_7_12Month", "Aging_Over1Year", "Aging_Undefined"],
+    labels: {
+      Aging_1_6Month: "1–6 Bulan",
+      Aging_7_12Month: "7–12 Bulan",
+      Aging_Over1Year: "> 1 Tahun",
+      Aging_Undefined: "Undefined",
+    },
+    colors: {
+      Aging_1_6Month: "#22C55E",
+      Aging_7_12Month: "#F59E0B",
+      Aging_Over1Year: "#EF4444",
+      Aging_Undefined: "#38BDF8",
+    },
+    overAgedKey: "Aging_Over1Year",
+    overAgedLabel: "> 1 Tahun",
+  },
+  P: {
+    title: "Aging Stock (1–2 Bln / 3–6 Bln / >6 Bln)",
+    keys: ["Aging_1_2Month", "Aging_3_6Month", "Aging_Over6Month", "Aging_Undefined"],
+    labels: {
+      Aging_1_2Month: "1–2 Bulan",
+      Aging_3_6Month: "3–6 Bulan",
+      Aging_Over6Month: "> 6 Bulan",
+      Aging_Undefined: "Undefined",
+    },
+    colors: {
+      Aging_1_2Month: "#22C55E",
+      Aging_3_6Month: "#F59E0B",
+      Aging_Over6Month: "#EF4444",
+      Aging_Undefined: "#38BDF8",
+    },
+    overAgedKey: "Aging_Over6Month",
+    overAgedLabel: "> 6 Bulan",
+  },
+  R: {
+    title: "Aging Stock (1–6 Bln / 7–9 Bln / 10–12 Bln / >1 Thn)",
+    keys: ["Aging_1_6Month", "Aging_7_9Month", "Aging_10_12Month", "Aging_Over1Year", "Aging_Undefined"],
+    labels: {
+      Aging_1_6Month: "1–6 Bulan",
+      Aging_7_9Month: "7–9 Bulan",
+      Aging_10_12Month: "10–12 Bulan",
+      Aging_Over1Year: "> 1 Tahun",
+      Aging_Undefined: "Undefined",
+    },
+    colors: {
+      Aging_1_6Month: "#22C55E",
+      Aging_7_9Month: "#F59E0B",
+      Aging_10_12Month: "#F97316",
+      Aging_Over1Year: "#EF4444",
+      Aging_Undefined: "#38BDF8",
+    },
+    overAgedKey: "Aging_Over1Year",
+    overAgedLabel: "> 1 Tahun",
+  },
+  A: {
+    title: "Aging Stock (1–2 Bln / 3–6 Bln / >6 Bln)",
+    keys: ["Aging_1_2Month", "Aging_3_6Month", "Aging_Over6Month", "Aging_Undefined"],
+    labels: {
+      Aging_1_2Month: "1–2 Bulan",
+      Aging_3_6Month: "3–6 Bulan",
+      Aging_Over6Month: "> 6 Bulan",
+      Aging_Undefined: "Undefined",
+    },
+    colors: {
+      Aging_1_2Month: "#22C55E",
+      Aging_3_6Month: "#F59E0B",
+      Aging_Over6Month: "#EF4444",
+      Aging_Undefined: "#38BDF8",
+    },
+    overAgedKey: "Aging_Over6Month",
+    overAgedLabel: "> 6 Bulan",
+  },
+  S: {
+    title: "Aging Stock (1–3 / 4–6 / 7–9 / 10–12 Bln / >1 Thn)",
+    keys: [
+      "Aging_1_3Month",
+      "Aging_4_6Month",
+      "Aging_7_9Month",
+      "Aging_10_12Month",
+      "Aging_Over1Year",
+      "Aging_Undefined",
+    ],
+    labels: {
+      Aging_1_3Month: "1–3 Bulan",
+      Aging_4_6Month: "4–6 Bulan",
+      Aging_7_9Month: "7–9 Bulan",
+      Aging_10_12Month: "10–12 Bulan",
+      Aging_Over1Year: "> 1 Tahun",
+      Aging_Undefined: "Undefined",
+    },
+    colors: {
+      Aging_1_3Month: "#22C55E",
+      Aging_4_6Month: "#10B981",
+      Aging_7_9Month: "#F59E0B",
+      Aging_10_12Month: "#F97316",
+      Aging_Over1Year: "#EF4444",
+      Aging_Undefined: "#38BDF8",
+    },
+    overAgedKey: "Aging_Over1Year",
+    overAgedLabel: "> 1 Tahun",
+  },
+};
+

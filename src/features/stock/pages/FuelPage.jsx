@@ -5,7 +5,7 @@ export default function FuelPage() {
     <StockBarangPage
       title="Fuel"
       tipe="R"
-      defaultUnit="unit"
+      defaultUnit="ton"
       showTop5={true}
       showUsagePie={false}
       showDeptUsage={true}
