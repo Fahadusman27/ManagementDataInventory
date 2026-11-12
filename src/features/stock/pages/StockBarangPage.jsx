@@ -722,11 +722,17 @@ export default function StockBarangPage({
         if (v <= 0) return false;
       }
       if (expiryFilter !== "ALL") {
-        const status = String(r.expiredStatus || r.ExpiredStatus || r.raw?.ExpiredStatus || "").toLowerCase();
-        if (expiryFilter === "Expired" && !isExpiredStatus(status)) return false;
-        if (expiryFilter === "<=30 d" && !(status.includes("<=30") || status.includes("≤30") || status.includes("30 d") || status.includes("30d"))) return false;
-        if (expiryFilter === "31-90 d" && !(status.includes("31") || (status.includes("90") && !status.includes(">")))) return false;
-        if (expiryFilter === ">90 d" && !(status.includes(">90") || status.includes("> 90"))) return false;
+        const rawStatus = r.raw?.ExpiredStatus || r.ExpiredStatus || r.expiredStatus || "";
+        const s = String(rawStatus).toLowerCase().trim();
+        if (expiryFilter === "Expired") {
+          if (!isExpiredStatus(s)) return false;
+        } else if (expiryFilter === "<=30 d") {
+          if (!(s.includes("<=30") || s.includes("≤30") || s.includes("<= 30") || s.includes("30 d") || s.includes("30d") || s.includes("30 hari") || s.includes("30"))) return false;
+        } else if (expiryFilter === "31-90 d") {
+          if (!(s.includes("31") || (s.includes("90") && !s.includes(">")))) return false;
+        } else if (expiryFilter === ">90 d") {
+          if (!(s.includes(">90") || s.includes("> 90") || s.includes(">"))) return false;
+        }
       }
       return true;
     });
@@ -1449,57 +1455,7 @@ export default function StockBarangPage({
       return "> 90 Hari";
     };
 
-    // Filter dari normalized tanpa expiryFilter agar pie chart tetap menampilkan
-    // proporsi status yang ada pada grup/lokasi yang dipilih
-    let src = normalized;
-    if (selectedGroup !== "ALL") {
-      src = src.filter((r) => matchGroup(r.group, selectedGroup));
-    }
-    if (selectedItem !== "ALL") {
-      src = src.filter((r) => r.nama === selectedItem || r.itemId === selectedItem);
-    }
-    if (filterOverOneYearOnly) {
-      src = src.filter((r) => {
-        const s = String(r.agingRaw).toLowerCase();
-        return s.includes("> 1 th") || s.includes("> 1 tahun") || s.includes("> 12 bln");
-      });
-    }
-    if (agingFilter !== "ALL") {
-      src = src.filter((r) => (Number(r.raw?.[agingFilter] ?? r[agingFilter]) || 0) > 0);
-    }
-    if (drillGroup) {
-      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
-    }
-    if (drillItem) {
-      const key = String(drillItem).toLowerCase();
-      src = src.filter(
-        (r) =>
-          String(r.nama || "").toLowerCase() === key ||
-          String(r.nama || "").toLowerCase().includes(key) ||
-          String(r.itemId || "").toLowerCase() === key
-      );
-    }
-    if (drillLocationGroup) {
-      src = src.filter((r) => {
-        const rawLoc =
-          (r.NmLokasi && r.NmLokasi !== "–" && String(r.NmLokasi).trim()) ||
-          (r.raw?.NmLokasi && r.raw.NmLokasi !== "–" && String(r.raw.NmLokasi).trim()) ||
-          (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
-          "Lainnya";
-        return getChemicalLocationGroup(rawLoc) === drillLocationGroup;
-      });
-    }
-    if (drillLocation) {
-      const key = String(drillLocation).toLowerCase().trim();
-      src = src.filter((r) => {
-        const rawLoc = String(
-          r.NmLokasi ?? r.raw?.NmLokasi ?? r.lokasi ?? ""
-        ).toLowerCase().trim();
-        return rawLoc === key;
-      });
-    }
-
-    src.forEach((r) => {
+    scopedData.forEach((r) => {
       const rawStatus = val(r.raw?.ExpiredStatus) ?? val(r.ExpiredStatus) ?? val(r.expiredStatus) ?? "–";
       const canonical = normalizeStatus(rawStatus);
       if (!canonical) return;
@@ -1528,15 +1484,7 @@ export default function StockBarangPage({
       .filter((d) => d.value > 0);
   }, [
     isChemical,
-    normalized,
-    selectedGroup,
-    selectedItem,
-    filterOverOneYearOnly,
-    agingFilter,
-    drillGroup,
-    drillItem,
-    drillLocationGroup,
-    drillLocation,
+    scopedData,
     compositionUnit,
     valMultiplier,
     qty,
