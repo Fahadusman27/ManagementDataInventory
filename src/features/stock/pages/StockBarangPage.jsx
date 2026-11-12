@@ -1449,7 +1449,24 @@ export default function StockBarangPage({
       return "> 90 Hari";
     };
 
-    let src = filteredData;
+    // Filter dari normalized tanpa expiryFilter agar pie chart tetap menampilkan
+    // proporsi status yang ada pada grup/lokasi yang dipilih
+    let src = normalized;
+    if (selectedGroup !== "ALL") {
+      src = src.filter((r) => matchGroup(r.group, selectedGroup));
+    }
+    if (selectedItem !== "ALL") {
+      src = src.filter((r) => r.nama === selectedItem || r.itemId === selectedItem);
+    }
+    if (filterOverOneYearOnly) {
+      src = src.filter((r) => {
+        const s = String(r.agingRaw).toLowerCase();
+        return s.includes("> 1 th") || s.includes("> 1 tahun") || s.includes("> 12 bln");
+      });
+    }
+    if (agingFilter !== "ALL") {
+      src = src.filter((r) => (Number(r.raw?.[agingFilter] ?? r[agingFilter]) || 0) > 0);
+    }
     if (drillGroup) {
       src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
     }
@@ -1502,12 +1519,28 @@ export default function StockBarangPage({
     });
 
     const canonicalOrder = ["Expired", "<=30 Hari", "31–90 Hari", "> 90 Hari"];
-    return canonicalOrder.map((name) => ({
-      name,
-      value: Number((map[name] || 0).toFixed(2)),
-      color: getExpiredStatusColor(name),
-    }));
-  }, [isChemical, filteredData, drillGroup, drillItem, drillLocationGroup, drillLocation, compositionUnit, valMultiplier, qty]);
+    return canonicalOrder
+      .map((name) => ({
+        name,
+        value: Number((map[name] || 0).toFixed(2)),
+        color: getExpiredStatusColor(name),
+      }))
+      .filter((d) => d.value > 0);
+  }, [
+    isChemical,
+    normalized,
+    selectedGroup,
+    selectedItem,
+    filterOverOneYearOnly,
+    agingFilter,
+    drillGroup,
+    drillItem,
+    drillLocationGroup,
+    drillLocation,
+    compositionUnit,
+    valMultiplier,
+    qty,
+  ]);
 
   // ── Charts Data ───────────────────────────────────────────
   // 1. End Stock vs Safety Stock (Trend / Movement)
@@ -2637,7 +2670,8 @@ export default function StockBarangPage({
                     selectedGroup={drillGroup}
                     onSelectGroup={(g) => {
                       setDrillGroup(g);
-                      // detail tetap tampil semua item di grup (safe + unsafe)
+                      setDrillItem(null);
+                      setExpiryFilter("ALL");
                     }}
                     filterUnsafe={filterUnsafeOnly}
                     filterSafe={filterSafeOnly}
@@ -2660,10 +2694,11 @@ export default function StockBarangPage({
                 )}
               </div>
 
-              {/* KANAN ATAS: Komposisi Expired Status & End Stock by Location (Pie) · KANAN BAWAH: Expiry Status by Group & Detail End Stock by Location (Bar) */}
+              {/* KANAN: Pasangan Expired Status (Atas) & Pasangan Location (Bawah) */}
               <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 flex-shrink-0">
-                  <div className="min-w-0 h-[200px] lg:h-[220px]">
+                {/* Baris 1: Kiri Expired Status (Pie) · Kanan Expired Status by Group (Detail) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"}`}>
                     <DistributionChart
                       data={chemicalExpiryPie}
                       title={drillGroup ? `Expired Status · ${drillGroup}` : "Expired Status"}
@@ -2673,7 +2708,6 @@ export default function StockBarangPage({
                       actions={expiredStatusFilterAction}
                       mergeOthers={false}
                       sortByValue={false}
-                      allowZeroValues={true}
                       selectedLabel={
                         expiryFilter === "Expired"
                           ? "Expired"
@@ -2699,7 +2733,22 @@ export default function StockBarangPage({
                       height={160}
                     />
                   </div>
-                  <div className="min-w-0 h-[200px] lg:h-[220px]">
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"}`}>
+                    <ItemsVsSafetyDetailPanel
+                      items={chemicalExpiryByItem}
+                      config={CHEMICAL_EXPIRY_CONFIG}
+                      qtyLabel={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
+                      filterHint={drillGroup}
+                      selectedItem={drillItem}
+                      onSelectItem={(itemNama) => setDrillItem((prev) => (prev === itemNama ? null : itemNama))}
+                      title="Expired Status by Group"
+                    />
+                  </div>
+                </div>
+
+                {/* Baris 2: Kiri End Stock by Location (Pie) · Kanan Detail End Stock by Location (Bar) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"}`}>
                     <DistributionChart
                       data={pieByLocationScoped}
                       title={drillGroup ? `End Stock by Location · ${drillGroup}` : "End Stock by Location"}
@@ -2713,21 +2762,7 @@ export default function StockBarangPage({
                       height={160}
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 flex-1">
-                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[218px]"}`}>
-                    <ItemsVsSafetyDetailPanel
-                      items={chemicalExpiryByItem}
-                      config={CHEMICAL_EXPIRY_CONFIG}
-                      qtyLabel={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
-                      filterHint={drillGroup}
-                      selectedItem={drillItem}
-                      onSelectItem={(itemNama) => setDrillItem((prev) => (prev === itemNama ? null : itemNama))}
-                      title="Expired Status by Group"
-                    />
-                  </div>
-                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[218px]"}`}>
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"}`}>
                     <RankingChart
                       data={chemicalLocationDetail}
                       title={drillLocationGroup ? `Detail Lokasi · ${drillLocationGroup}` : "Detail End Stock by Location"}
@@ -3223,7 +3258,6 @@ export default function StockBarangPage({
                 actions={compositionUnitToggle}
                 mergeOthers={false}
                 sortByValue={false}
-                allowZeroValues={true}
                 height={110}
               />
               <ChemicalExpiryPanel
