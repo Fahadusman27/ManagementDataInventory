@@ -63,7 +63,6 @@ func InitRouter(
 		RegisterStockRoutes(api, stockSvc, dashSvc)
 		RegisterFGRollRoutes(api, fgRollSvc, dashSvc)
 		RegisterFGSheeterRoutes(api, fgSheeterSvc, dashSvc)
-		RegisterDashboardRoutes(api, dashSvc)
 
 		// Cache Clear Handlers
 		clearCacheHandler := func(w http.ResponseWriter, r *http.Request) {

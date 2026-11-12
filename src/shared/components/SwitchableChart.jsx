@@ -744,18 +744,30 @@ function limitCompositionRows(data, maxItems = 5) {
 /**
  * Panel keterangan tetap (max 6 baris) — tanpa scroll, nama lengkap + nilai (tanpa %)
  */
-function CompositionRankPanel({ data, colors, total: totalProp }) {
+function CompositionRankPanel({ data, colors, total: totalProp, onItemClick = null, selectedLabel = null }) {
   if (!data?.length) return null;
   const total = totalProp ?? data.reduce((s, r) => s + (Number(r.value) || 0), 0);
   return (
     <div className="flex flex-col justify-center gap-0.5 min-w-0 w-full sm:w-[48%] sm:max-w-[220px] flex-shrink-0">
       {data.map((row, i) => {
         const value = Number(row.value) || 0;
-        const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+        const pct = total > 0
+          ? ((value / total) * 100 > 0 && (value / total) * 100 < 0.5 ? "<1" : Math.round((value / total) * 100))
+          : 0;
+        const isSelected = selectedLabel != null && selectedLabel === row.name;
         return (
           <div
             key={`${row.name}-${i}`}
-            className="flex items-center gap-1.5 text-[9px] sm:text-[10px] leading-tight min-w-0"
+            onClick={onItemClick ? () => onItemClick(row.name) : undefined}
+            className={`flex items-center gap-1.5 text-[9px] sm:text-[10px] leading-tight min-w-0 px-1 py-0.5 rounded transition ${
+              onItemClick ? "cursor-pointer" : ""
+            } ${
+              isSelected
+                ? "bg-brand-blue/15 font-bold"
+                : onItemClick
+                  ? "hover:bg-slate-100 dark:hover:bg-slate-800"
+                  : ""
+            }`}
           >
             <span
               className="w-2 h-2 rounded-full flex-shrink-0"
@@ -816,6 +828,12 @@ export function DistributionChart({
   /** false = jangan gabung sisa ke "Lainnya" (tampil semua item) */
   mergeOthers = true,
   maxItems = 5,
+  /** false = pertahankan urutan data sesuai array input (jangan di-sort descending berdasarkan nilai) */
+  sortByValue = true,
+  /** true = jangan buang item yang bernilai 0 (tampilkan semua item/kategori di legenda & grafik) */
+  allowZeroValues = false,
+  onItemClick = null,
+  selectedLabel = null,
 }) {
   const { theme } = useTheme();
   const type = "pie";
@@ -832,10 +850,13 @@ export function DistributionChart({
   };
 
   // Top N + Lainnya (opsional) → panel samping
-  const sorted = useMemo(
-    () => (mergeOthers ? limitCompositionRows(data, maxItems) : [...(data || [])].filter((d) => (Number(d.value) || 0) > 0).sort((a, b) => b.value - a.value)),
-    [data, mergeOthers, maxItems]
-  );
+  const sorted = useMemo(() => {
+    if (mergeOthers) return limitCompositionRows(data, maxItems);
+    const list = allowZeroValues
+      ? [...(data || [])]
+      : [...(data || [])].filter((d) => (Number(d.value) || 0) > 0);
+    return sortByValue ? list.sort((a, b) => b.value - a.value) : list;
+  }, [data, mergeOthers, maxItems, sortByValue, allowZeroValues]);
   const total = useMemo(
     () => sorted.reduce((s, d) => s + (Number(d.value) || 0), 0),
     [sorted]
@@ -874,23 +895,40 @@ export function DistributionChart({
       );
     }
     // Pie/Donut: % di dalam slice (tanpa label luar yang terpotong)
+    const pieSlices = sorted.filter((d) => (Number(d.value) || 0) > 0);
+    const activePieData = pieSlices.length > 0 ? pieSlices : sorted;
     return (
       <PieChart margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
         <Pie
-          data={sorted}
+          data={activePieData}
           cx="50%"
           cy="50%"
           innerRadius={type === "pie" ? 0 : "38%"}
           outerRadius="72%"
-          paddingAngle={2}
+          paddingAngle={activePieData.length > 1 ? 2 : 0}
           dataKey="value"
           nameKey="name"
           labelLine={false}
           label={<InnerPctLabel />}
+          onClick={(data) => {
+            if (onItemClick) {
+              const name = data?.name ?? data?.payload?.name;
+              if (name) onItemClick(name);
+            }
+          }}
         >
-          {sorted.map((d, i) => (
-            <Cell key={i} fill={d.color || colors[i % colors.length]} stroke="transparent" />
-          ))}
+          {activePieData.map((d, i) => {
+            const isSelected = selectedLabel != null && selectedLabel === d.name;
+            return (
+              <Cell
+                key={i}
+                fill={d.color || colors[i % colors.length]}
+                stroke="transparent"
+                cursor={onItemClick ? "pointer" : undefined}
+                opacity={!selectedLabel ? 1 : isSelected ? 1 : 0.3}
+              />
+            );
+          })}
         </Pie>
         <Tooltip content={<CompositionTooltip unit={unit} total={total} />} />
       </PieChart>
@@ -912,7 +950,7 @@ export function DistributionChart({
     return totalPart;
   })();
 
-  const hasData = sorted.length > 0 && total > 0;
+  const hasData = sorted.length > 0 && (allowZeroValues || total > 0);
 
   return (
     <ChartCard title={title} subtitle={fullSubtitle} actions={actions}>
@@ -926,7 +964,13 @@ export function DistributionChart({
           <div className="flex-1 min-w-0" style={{ height: Math.max(height, 160), minHeight: Math.max(height, 160) }}>
             <ResponsiveContainer width="100%" height={Math.max(height, 160)}>{renderChart()}</ResponsiveContainer>
           </div>
-          <CompositionRankPanel data={sorted} colors={colors} total={total} />
+          <CompositionRankPanel
+            data={sorted}
+            colors={colors}
+            total={total}
+            onItemClick={onItemClick}
+            selectedLabel={selectedLabel}
+          />
         </div>
       ) : type === "table" ? (
         renderChart()
@@ -975,6 +1019,8 @@ export function RankingChart({
   labelWidth = null,
   /** max karakter label sebelum ellipsis */
   labelMaxLen = null,
+  actions = null,
+  maxBars = 12,
 }) {
   const { theme } = useTheme();
   const type = "hbar";
@@ -1021,8 +1067,8 @@ export function RankingChart({
         };
       })
       .sort((a, b) => b.value - a.value)
-      .slice(0, 12); // max 12 bar agar label tidak numpuk
-  }, [data, showCapacity]);
+      .slice(0, maxBars); // max bar agar label tidak numpuk
+  }, [data, showCapacity, maxBars]);
 
   const hasCapacity = showCapacity && sorted.some((d) => d.capacity != null && d.capacity > 0);
   // Rata-rata utilisasi dari SEMUA persen util per gudang; 0% jika belum ada data
@@ -1210,7 +1256,7 @@ export function RankingChart({
         >
           {sorted.map((row, i) => {
             const u = row.utilPct;
-            let fill = colors[i % colors.length];
+            let fill = row.color || colors[i % colors.length];
             if (showCapacity && u != null) {
               if (u >= 100) fill = "#EF4444";
               else if (u >= 90) fill = "#F59E0B";
@@ -1237,7 +1283,7 @@ export function RankingChart({
   };
 
   return (
-    <ChartCard title={title} subtitle={subtitle} actions={utilBadge}>
+    <ChartCard title={title} subtitle={subtitle} actions={actions || utilBadge}>
       {showWarning && (
         <UnsupportedTypeBanner requestedLabel={optMeta?.label || ext} fallbackLabel={FALLBACK_LABEL} />
       )}

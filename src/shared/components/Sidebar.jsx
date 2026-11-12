@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
-  LayoutDashboard,
   ScrollText,
   Layers,
   FlaskConical,
@@ -12,7 +11,7 @@ import {
   Lock,
 } from "lucide-react";
 
-// Seluruh halaman aktif untuk navigasi PPIC dan Admin (dashboard sedang maintenance)
+// Seluruh halaman aktif untuk navigasi PPIC dan Admin
 const ACTIVE_PAGES = new Set([
   "fg-roll",
   "fg-sheeter",
@@ -25,7 +24,6 @@ const ACTIVE_PAGES = new Set([
 ]);
 
 const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, section: null },
   { id: "fg-roll", label: "FG Roll", Icon: ScrollText, section: "Finished Goods" },
   { id: "fg-sheeter", label: "FG Sheeter", Icon: Layers, section: "Finished Goods" },
   { id: "raw-material", label: "Raw Material", Icon: FlaskConical, section: "Inventory" },

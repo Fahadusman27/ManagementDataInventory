@@ -225,6 +225,62 @@ function getExpiredStatusBadge(status) {
   };
 }
 
+export function getExpiredStatusColor(status) {
+  if (!status || status === "–" || status === "-") return "#94A3B8";
+  const s = String(status).trim().toLowerCase();
+  if (s === "expired" || isExpiredStatus(s)) return "#EF4444";
+  if (s.includes("<=30") || s.includes("<= 30") || s.includes("≤30")) return "#F59E0B";
+  if (s.includes("31") || (s.includes("90") && !s.includes(">"))) return "#0284C7";
+  if (s.includes(">90") || s.includes("> 90")) return "#10B981";
+  return "#8B5CF6";
+}
+
+/**
+ * Grouping Lokasi Chemical:
+ * CASE WHEN NmLokasi in ('SP 2', 'SP 3') THEN 'SP'
+ *      WHEN NmLokasi = 'POWER PLAN' THEN 'PP'
+ *      WHEN NmLokasi in ('SWT','WT LAMELA','CLARIFIER WTP', 'WWT2') THEN 'UTI'
+ *      WHEN LEFT_TEXT(NmLokasi, 1) = 'A' THEN 'WRH - A'
+ *      WHEN LEFT_TEXT(NmLokasi, 1) = 'B' THEN 'WRH - B'
+ *      ELSE NmLokasi END
+ */
+export function getChemicalLocationGroup(nmLokasi) {
+  if (!nmLokasi || nmLokasi === "–" || nmLokasi === "-") return "Lainnya";
+  const raw = String(nmLokasi).trim();
+  if (!raw) return "Lainnya";
+  const upper = raw.toUpperCase();
+
+  if (upper === "SP 2" || upper === "SP 3") {
+    return "SP";
+  }
+  if (upper === "POWER PLAN" || upper === "POWER PLANT") {
+    return "PP";
+  }
+  if (["SWT", "WT LAMELA", "CLARIFIER WTP", "WWT2"].includes(upper)) {
+    return "UTI";
+  }
+  if (upper.startsWith("A")) {
+    return "WRH - A";
+  }
+  if (upper.startsWith("B")) {
+    return "WRH - B";
+  }
+  return raw;
+}
+
+const CHEMICAL_LOCATION_COLORS = {
+  "WRH - A": "#0284C7",
+  "WRH - B": "#0D9488",
+  "UTI": "#F59E0B",
+  "PP": "#8B5CF6",
+  "SP": "#EC4899",
+  "Lainnya": "#94A3B8",
+};
+
+export function getChemicalLocationColor(groupName) {
+  return CHEMICAL_LOCATION_COLORS[groupName] || getItemColor(groupName);
+}
+
 // ── Client-side In-Memory Cache ─────────────────────────────
 const clientCache = new Map();
 
@@ -318,6 +374,8 @@ export default function StockBarangPage({
   // Drill-down grup / item ranking → filter chart + detail
   const [drillGroup, setDrillGroup] = useState(null);
   const [drillItem, setDrillItem] = useState(null);
+  const [drillLocationGroup, setDrillLocationGroup] = useState(null);
+  const [drillLocation, setDrillLocation] = useState(null);
 
   // Unit toggles
   const [qtyUnit, setQtyUnit] = useState(defaultUnit);
@@ -334,7 +392,11 @@ export default function StockBarangPage({
       { id: "chart-pie", label: "Komposisi by Group", type: "chart" },
       { id: "chart-trend", label: "Inventory Movement / Trend", type: "chart" },
       ...(tipe !== "K" ? [{ id: "chart-aging", label: "Aging Stock", type: "chart" }] : []),
-      ...(isChemical ? [{ id: "chart-location", label: "Komposisi by Lokasi", type: "chart" }] : []),
+      ...(isChemical ? [
+        { id: "chart-expiry-pie", label: "Komposisi Expired Status", type: "chart" },
+        { id: "chart-location", label: "End Stock by Location", type: "chart" },
+        { id: "chart-location-detail", label: "Detail End Stock by Location", type: "chart" },
+      ] : []),
       { id: "table-detail", label: "Tabel Transaksi", type: "table" },
     ];
     registerPageFilters?.(opts);
@@ -739,13 +801,14 @@ export default function StockBarangPage({
           isExpiredStatus(r.ExpiredStatus) ||
           isExpiredStatus(r.raw?.ExpiredStatus) ||
           isExpiredStatus(r.agingRaw);
-        if (isExp) {
+        const endStockUnit = num(r.raw?.EndStock_Unit ?? r.raw?.EndStock ?? r.endQty);
+        if (isExp && endStockUnit > 0) {
           agedOverCount++;
           agedOverQty += qty(r.endQty);
           agedOverVal += valMultiplier(r.endRp);
-          const itemKey = r.itemId || r.kdBrg || r.KdBrg || r.nama || r.NmBrg;
-          if (itemKey && itemKey !== "–" && itemKey !== "-") {
-            expiredItemKeys.add(itemKey);
+          const kdBrg = String(r.raw?.KdBrg ?? r.KdBrg ?? r.kdBrg ?? r.itemId ?? "").trim();
+          if (kdBrg && kdBrg !== "–" && kdBrg !== "-") {
+            expiredItemKeys.add(kdBrg);
           }
         }
       } else {
@@ -831,7 +894,7 @@ export default function StockBarangPage({
     }));
   }, [filteredData, agingCategoryConfig, qty, valMultiplier, agingUnit]);
 
-  // Data terfilter drillGroup / drillItem (klik chart → chart & tabel lain ikut)
+  // Data terfilter drillGroup / drillItem / drillLocation (klik chart → chart & tabel lain ikut)
   const scopedData = useMemo(() => {
     let rows = filteredData;
     if (drillGroup) {
@@ -846,8 +909,27 @@ export default function StockBarangPage({
           String(r.itemId || "").toLowerCase() === key
       );
     }
+    if (drillLocationGroup) {
+      rows = rows.filter((r) => {
+        const rawLoc =
+          (r.NmLokasi && r.NmLokasi !== "–" && String(r.NmLokasi).trim()) ||
+          (r.raw?.NmLokasi && r.raw.NmLokasi !== "–" && String(r.raw.NmLokasi).trim()) ||
+          (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
+          "Lainnya";
+        return getChemicalLocationGroup(rawLoc) === drillLocationGroup;
+      });
+    }
+    if (drillLocation) {
+      const key = String(drillLocation).toLowerCase().trim();
+      rows = rows.filter((r) => {
+        const rawLoc = String(
+          r.NmLokasi ?? r.raw?.NmLokasi ?? r.lokasi ?? ""
+        ).toLowerCase().trim();
+        return rawLoc === key;
+      });
+    }
     return rows;
-  }, [filteredData, drillGroup, drillItem]);
+  }, [filteredData, drillGroup, drillItem, drillLocationGroup, drillLocation]);
 
   // End Stock vs Safety Stock by Group (+ Gap) — B / K / P / R
   const endVsSafetyByGroup = useMemo(() => {
@@ -1128,6 +1210,37 @@ export default function StockBarangPage({
     }));
   }, [isChemical, chemicalExpiryByGroup, CHEMICAL_EXPIRY_CONFIG]);
 
+  // Detail item untuk card Expiry Status by Group (Detail) di Chemical — persis sama dengan Items vs Safety (drillItems)
+  const chemicalExpiryByItem = useMemo(() => {
+    if (!isChemical) return [];
+    const isRupiah = compositionUnit === "juta" || compositionUnit === "rp";
+    const classify = (status) => {
+      if (isExpiredStatus(status)) return "Expired";
+      const s = String(status || "").toLowerCase().trim();
+      if (s.includes("30") || s.includes("<=") || s.includes("≤")) return "≤30 d";
+      if (s.includes("31") || (s.includes("90") && !s.includes(">"))) return "31–90 d";
+      return ">90 d";
+    };
+
+    return drillItems.map((r) => {
+      const k = classify(r.expiredStatus);
+      const val = isRupiah ? Number(r.endVal) || 0 : Number(r.endQty) || 0;
+      const row = {
+        itemId: r.itemId || "–",
+        nama: r.nama || "Unknown",
+        group: r.group || "–",
+        lokasi: r.lokasi || "–",
+        total: val,
+        Expired: 0,
+        "≤30 d": 0,
+        "31–90 d": 0,
+        ">90 d": 0,
+      };
+      row[k] = val;
+      return row;
+    });
+  }, [isChemical, drillItems, compositionUnit]);
+
   // Items below safety stock (Fuel / Finishing / Chemical / RM)
   const belowSafetyItems = useMemo(() => {
     if (!hasSafetyStock) return [];
@@ -1217,32 +1330,184 @@ export default function StockBarangPage({
       .slice(0, 10);
   }, [scopedData, compositionUnit, valMultiplier, qty]);
 
-  // Komposisi by Location (Chemical) — ikut scoped/drill grup
+  // End Stock by Location (Chemical) — grouping lokasi via CASE WHEN rumus NmLokasi
   const pieByLocationScoped = useMemo(() => {
     if (!isChemical) return [];
     const map = {};
-    scopedData.forEach((r) => {
-      const key =
-        (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
+    let src = filteredData;
+    if (drillGroup) {
+      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
+    }
+    if (drillItem) {
+      const key = String(drillItem).toLowerCase();
+      src = src.filter(
+        (r) =>
+          String(r.nama || "").toLowerCase() === key ||
+          String(r.nama || "").toLowerCase().includes(key) ||
+          String(r.itemId || "").toLowerCase() === key
+      );
+    }
+
+    src.forEach((r) => {
+      const rawLoc =
         (r.NmLokasi && r.NmLokasi !== "–" && String(r.NmLokasi).trim()) ||
-        (r.KdLokasi && r.KdLokasi !== "–" && String(r.KdLokasi).trim()) ||
+        (r.raw?.NmLokasi && r.raw.NmLokasi !== "–" && String(r.raw.NmLokasi).trim()) ||
+        (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
         "Lainnya";
+      const key = getChemicalLocationGroup(rawLoc);
       const v = compositionUnit === "juta" ? valMultiplier(r.endRp) : qty(r.endQty);
       if (v > 0) map[key] = (map[key] || 0) + v;
     });
     return Object.entries(map)
-      .map(([name, value]) => ({ name, value, color: getItemColor(name) }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 12);
-  }, [isChemical, scopedData, compositionUnit, valMultiplier, qty]);
+      .map(([name, value]) => ({
+        name,
+        value: Number(value.toFixed(2)),
+        color: getChemicalLocationColor(name),
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [isChemical, filteredData, drillGroup, drillItem, compositionUnit, valMultiplier, qty]);
 
-  // Expiry pie data dengan warna selaras CHEMICAL_EXPIRY_CONFIG
+  // Detail End Stock by Location (Chemical) — Bar Chart per NmLokasi
+  const chemicalLocationDetail = useMemo(() => {
+    if (!isChemical) return [];
+    const isRupiah = compositionUnit === "juta" || compositionUnit === "rp";
+    const map = {};
+
+    let src = filteredData;
+    if (drillGroup) {
+      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
+    }
+    if (drillItem) {
+      const key = String(drillItem).toLowerCase();
+      src = src.filter(
+        (r) =>
+          String(r.nama || "").toLowerCase() === key ||
+          String(r.nama || "").toLowerCase().includes(key) ||
+          String(r.itemId || "").toLowerCase() === key
+      );
+    }
+
+    src.forEach((r) => {
+      const rawLoc =
+        (r.NmLokasi && r.NmLokasi !== "–" && String(r.NmLokasi).trim()) ||
+        (r.raw?.NmLokasi && r.raw.NmLokasi !== "–" && String(r.raw.NmLokasi).trim()) ||
+        (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
+        "Lainnya";
+
+      const group = getChemicalLocationGroup(rawLoc);
+      if (drillLocationGroup && group !== drillLocationGroup) {
+        return;
+      }
+
+      if (!map[rawLoc]) {
+        map[rawLoc] = {
+          label: rawLoc,
+          rawLabel: rawLoc,
+          group,
+          value: 0,
+          color: getChemicalLocationColor(group),
+        };
+      }
+
+      const v = isRupiah
+        ? (compositionUnit === "rp" ? num(r.endRp) : valMultiplier(r.endRp))
+        : (compositionUnit === "kg" ? num(r.endQty) : qty(r.endQty));
+
+      if (v > 0) {
+        map[rawLoc].value += v;
+      }
+    });
+
+    return Object.values(map)
+      .map((d) => ({
+        ...d,
+        value: Number(d.value.toFixed(2)),
+      }))
+      .filter((d) => d.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [isChemical, filteredData, drillGroup, drillItem, drillLocationGroup, compositionUnit, valMultiplier, qty]);
+
+  // Expired pie data (hanya menghitung tonase dan rupiah: group by ExpiredStatus)
+  // Tonase: sum(tsbkpk.EndStock) | Rupiah: sum(tsbkpk.EndStock_Rp)
   const chemicalExpiryPie = useMemo(() => {
     if (!isChemical) return [];
-    return chemicalExpirySummary
-      .filter((s) => s.value > 0)
-      .map((s) => ({ name: s.label, value: s.value, color: s.color }));
-  }, [isChemical, chemicalExpirySummary]);
+    const map = {
+      "Expired": 0,
+      "<=30 Hari": 0,
+      "31–90 Hari": 0,
+      "> 90 Hari": 0,
+    };
+    const isRupiah = compositionUnit === "juta" || compositionUnit === "rp";
+
+    const normalizeStatus = (status) => {
+      if (!status || status === "–" || status === "-") return null;
+      if (isExpiredStatus(status)) return "Expired";
+      const s = String(status).toLowerCase().trim();
+      if (s.includes("30") || s.includes("<=") || s.includes("≤")) return "<=30 Hari";
+      if (s.includes("31") || (s.includes("90") && !s.includes(">"))) return "31–90 Hari";
+      if (s.includes(">90") || s.includes("> 90") || s.includes(">")) return "> 90 Hari";
+      return "> 90 Hari";
+    };
+
+    let src = filteredData;
+    if (drillGroup) {
+      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
+    }
+    if (drillItem) {
+      const key = String(drillItem).toLowerCase();
+      src = src.filter(
+        (r) =>
+          String(r.nama || "").toLowerCase() === key ||
+          String(r.nama || "").toLowerCase().includes(key) ||
+          String(r.itemId || "").toLowerCase() === key
+      );
+    }
+    if (drillLocationGroup) {
+      src = src.filter((r) => {
+        const rawLoc =
+          (r.NmLokasi && r.NmLokasi !== "–" && String(r.NmLokasi).trim()) ||
+          (r.raw?.NmLokasi && r.raw.NmLokasi !== "–" && String(r.raw.NmLokasi).trim()) ||
+          (r.lokasi && r.lokasi !== "–" && String(r.lokasi).trim()) ||
+          "Lainnya";
+        return getChemicalLocationGroup(rawLoc) === drillLocationGroup;
+      });
+    }
+    if (drillLocation) {
+      const key = String(drillLocation).toLowerCase().trim();
+      src = src.filter((r) => {
+        const rawLoc = String(
+          r.NmLokasi ?? r.raw?.NmLokasi ?? r.lokasi ?? ""
+        ).toLowerCase().trim();
+        return rawLoc === key;
+      });
+    }
+
+    src.forEach((r) => {
+      const rawStatus = val(r.raw?.ExpiredStatus) ?? val(r.ExpiredStatus) ?? val(r.expiredStatus) ?? "–";
+      const canonical = normalizeStatus(rawStatus);
+      if (!canonical) return;
+
+      let v = 0;
+      if (isRupiah) {
+        // Rumus rupiah: sum(tsbkpk.EndStock_Rp)
+        v = compositionUnit === "rp" ? num(r.endRp) : valMultiplier(r.endRp);
+      } else {
+        // Rumus tonase: sum(tsbkpk.EndStock)
+        v = compositionUnit === "kg" ? num(r.endQty) : qty(r.endQty);
+      }
+
+      if (v > 0) {
+        map[canonical] = (map[canonical] || 0) + v;
+      }
+    });
+
+    const canonicalOrder = ["Expired", "<=30 Hari", "31–90 Hari", "> 90 Hari"];
+    return canonicalOrder.map((name) => ({
+      name,
+      value: Number((map[name] || 0).toFixed(2)),
+      color: getExpiredStatusColor(name),
+    }));
+  }, [isChemical, filteredData, drillGroup, drillItem, drillLocationGroup, drillLocation, compositionUnit, valMultiplier, qty]);
 
   // ── Charts Data ───────────────────────────────────────────
   // 1. End Stock vs Safety Stock (Trend / Movement)
@@ -1696,6 +1961,21 @@ export default function StockBarangPage({
     </div>
   );
 
+  const expiredStatusFilterAction = (
+    <select
+      value={expiryFilter}
+      onChange={(e) => setExpiryFilter(e.target.value)}
+      aria-label="Filter Expired Status"
+      className="text-[10px] bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-md px-1.5 py-0.5 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-brand-blue cursor-pointer"
+    >
+      <option value="ALL">Semua Expired</option>
+      <option value="Expired">Expired</option>
+      <option value="<=30 d">≤30 Hari</option>
+      <option value="31-90 d">31–90 Hari</option>
+      <option value=">90 d">&gt; 90 Hari</option>
+    </select>
+  );
+
   return (
     <PageWrapper>
       {/* ── Filters + Unit Toggle + Sync Toolbar ── */}
@@ -1771,103 +2051,141 @@ export default function StockBarangPage({
               <RefreshCw size={13} className={loading ? "animate-spin text-brand-blue dark:text-brand-blue-dark" : ""} />
             </button>
 
-            {/* Qty: kg / Ton */}
-            {(isRawMaterial || defaultUnit === "ton") ? (
+            {/* Unit Toggle: khusus Chemical dijadikan SATU toggle di bagian atas (Ton | Juta) */}
+            {isChemical ? (
               <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
                 <button
                   type="button"
                   onClick={() => {
-                    setQtyUnit("kg");
-                    setAgingUnit("ton");
-                    setCompositionUnit("kg");
-                  }}
-                  className={`px-2 py-1 cursor-pointer font-medium transition ${
-                    qtyUnit === "kg"
-                      ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                      : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  kg
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     setQtyUnit("ton");
+                    setCompositionUnit("qty");
                     setAgingUnit("ton");
-                    setCompositionUnit("ton");
                   }}
-                  className={`px-2 py-1 cursor-pointer font-medium transition ${
-                    qtyUnit === "ton"
+                  className={`px-2.5 py-1 cursor-pointer font-medium transition ${
+                    compositionUnit !== "juta" && compositionUnit !== "rp"
                       ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
                       : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
                   Ton
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValUnit("juta");
+                    setCompositionUnit("juta");
+                    setAgingUnit("juta");
+                  }}
+                  className={`px-2.5 py-1 cursor-pointer font-medium transition ${
+                    compositionUnit === "juta" || compositionUnit === "rp"
+                      ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                      : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  Juta
+                </button>
               </div>
             ) : (
-              <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
-                {tipe === "R" ? (
-                  <button
-                    type="button"
-                    onClick={() => setQtyUnit("unit")}
-                    className={`px-2 py-1 cursor-pointer font-medium transition ${
-                      qtyUnit === "unit" || qtyUnit === "liter"
-                        ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                        : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    Unit
-                  </button>
+              <>
+                {/* Qty: kg / Ton */}
+                {(isRawMaterial || defaultUnit === "ton") ? (
+                  <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQtyUnit("kg");
+                        setAgingUnit("ton");
+                        setCompositionUnit("kg");
+                      }}
+                      className={`px-2 py-1 cursor-pointer font-medium transition ${
+                        qtyUnit === "kg"
+                          ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                          : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      kg
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQtyUnit("ton");
+                        setAgingUnit("ton");
+                        setCompositionUnit("ton");
+                      }}
+                      className={`px-2 py-1 cursor-pointer font-medium transition ${
+                        qtyUnit === "ton"
+                          ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                          : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      Ton
+                    </button>
+                  </div>
                 ) : (
+                  <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
+                    {tipe === "R" ? (
+                      <button
+                        type="button"
+                        onClick={() => setQtyUnit("unit")}
+                        className={`px-2 py-1 cursor-pointer font-medium transition ${
+                          qtyUnit === "unit" || qtyUnit === "liter"
+                            ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        Unit
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setQtyUnit(defaultUnit)}
+                        className={`px-2 py-1 cursor-pointer font-medium transition ${
+                          qtyUnit === defaultUnit
+                            ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                            : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        {defaultUnit === "ton" ? "Ton" : "Unit"}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Val: Rupiah / Juta */}
+                <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
                   <button
                     type="button"
-                    onClick={() => setQtyUnit(defaultUnit)}
+                    onClick={() => {
+                      setValUnit("rp");
+                      setAgingUnit("juta");
+                      setCompositionUnit("rp");
+                    }}
                     className={`px-2 py-1 cursor-pointer font-medium transition ${
-                      qtyUnit === defaultUnit
+                      valUnit === "rp"
                         ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
                         : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                   >
-                    {defaultUnit === "ton" ? "Ton" : "Unit"}
+                    Rupiah
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValUnit("juta");
+                      setAgingUnit("juta");
+                      setCompositionUnit("juta");
+                    }}
+                    className={`px-2 py-1 cursor-pointer font-medium transition ${
+                      valUnit === "juta"
+                        ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
+                        : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    Juta
+                  </button>
+                </div>
+              </>
             )}
-
-            {/* Val: Rupiah / Juta */}
-            <div className="flex rounded-lg border border-slate-200 dark:border-[#334155] overflow-hidden text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setValUnit("rp");
-                  setAgingUnit("juta");
-                  setCompositionUnit("rp");
-                }}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${
-                  valUnit === "rp"
-                    ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                    : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                Rupiah
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setValUnit("juta");
-                  setAgingUnit("juta");
-                  setCompositionUnit("juta");
-                }}
-                className={`px-2 py-1 cursor-pointer font-medium transition ${
-                  valUnit === "juta"
-                    ? "bg-brand-blue dark:bg-brand-blue-dark text-white font-semibold"
-                    : "bg-slate-50 dark:bg-[#1E293B] text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                Juta
-              </button>
-            </div>
 
             <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-medium hidden sm:inline">
               {filteredData.length.toLocaleString("id-ID")} baris
@@ -2004,17 +2322,16 @@ export default function StockBarangPage({
         )}
         <SummaryCard
           title={isChemical ? "Expired Items" : (agingCategoryConfig?.overAgedLabel ? `Aging ${agingCategoryConfig.overAgedLabel}` : "Over Aged")}
-          qty={isChemical ? summary.agedOverCount : (summary.agedOverQty || summary.agedOverCount)}
-          val={summary.agedOverVal ?? null}
-          qtyLabel={isChemical ? "Item" : qtyLabel}
+          qty={isChemical ? null : (summary.agedOverQty || summary.agedOverCount)}
+          val={summary.agedOverVal ?? 0}
+          qtyLabel={qtyLabel}
           valLabel={valLabel}
-          color={summary.agedOverCount > 0 ? (isChemical ? "rose" : "amber") : "slate"}
+          color={(isChemical ? summary.expiredUniqueCount : summary.agedOverCount) > 0 ? (isChemical ? "rose" : "amber") : "slate"}
           emptyIfZero={!isChemical}
+          valueFirst={isChemical || isFuel || isFinishing || isGeneral || isSpareparts}
           caption={
             isChemical
-              ? summary.expiredUniqueCount > 0 && summary.expiredUniqueCount !== summary.agedOverCount
-                ? `${summary.expiredUniqueCount} barang (${summary.agedOverCount} batch) berstatus Expired`
-                : `${summary.agedOverCount || 0} barang berstatus Expired`
+              ? `${summary.expiredUniqueCount || 0} item berstatus Expired`
               : undefined
           }
         />
@@ -2255,25 +2572,9 @@ export default function StockBarangPage({
                 <Eye size={11} /><span>Semua</span>
               </button>
             </div>
-
-            {/* Dropdown Filter Expiry Status untuk Chemical */}
-            <div className="inline-flex items-center gap-1.5 text-xs">
-              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-medium hidden sm:inline">Filter Expiry:</span>
-              <select
-                value={expiryFilter}
-                onChange={(e) => setExpiryFilter(e.target.value)}
-                className="text-[11px] bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-lg px-2 py-1 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-1 focus:ring-brand-blue cursor-pointer"
-              >
-                <option value="ALL">Semua Expiry Status</option>
-                <option value="Expired">Expired</option>
-                <option value="<=30 d">≤30 hari</option>
-                <option value="31-90 d">31-90 hari</option>
-                <option value=">90 d">&gt;90 hari</option>
-              </select>
-            </div>
           </div>
 
-          {(drillGroup || expiryFilter !== "ALL") && (
+          {(drillGroup || drillItem || expiryFilter !== "ALL" || drillLocationGroup || drillLocation) && (
             <div className="flex items-center gap-1.5 flex-wrap">
               {drillGroup && (
                 <button type="button" onClick={() => setDrillGroup(null)}
@@ -2282,11 +2583,32 @@ export default function StockBarangPage({
                   Grup: {drillGroup}<span className="text-[11px] leading-none">×</span>
                 </button>
               )}
+              {drillItem && (
+                <button type="button" onClick={() => setDrillItem(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter item">
+                  Item: {drillItem}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
               {expiryFilter !== "ALL" && (
                 <button type="button" onClick={() => setExpiryFilter("ALL")}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold cursor-pointer"
-                  title="Hapus filter expiry">
-                  Expiry: {expiryFilter}<span className="text-[11px] leading-none">×</span>
+                  title="Hapus filter expired">
+                  Expired: {expiryFilter}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {drillLocationGroup && (
+                <button type="button" onClick={() => setDrillLocationGroup(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-teal-500/40 bg-teal-500/10 text-teal-600 dark:text-teal-400 text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter grup lokasi">
+                  Grup Lokasi: {drillLocationGroup}<span className="text-[11px] leading-none">×</span>
+                </button>
+              )}
+              {drillLocation && (
+                <button type="button" onClick={() => setDrillLocation(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold cursor-pointer"
+                  title="Hapus filter lokasi">
+                  Lokasi: {drillLocation}<span className="text-[11px] leading-none">×</span>
                 </button>
               )}
             </div>
@@ -2338,33 +2660,92 @@ export default function StockBarangPage({
                 )}
               </div>
 
-              {/* KANAN ATAS: Komposisi by Location · KANAN BAWAH: Expiry Status */}
+              {/* KANAN ATAS: Komposisi Expired Status & End Stock by Location (Pie) · KANAN BAWAH: Expiry Status by Group & Detail End Stock by Location (Bar) */}
               <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
-                <div className="min-w-0 flex-shrink-0 h-[200px] lg:h-[220px]">
-                  <DistributionChart
-                    data={pieByLocationScoped}
-                    title={drillGroup ? `Komposisi by Lokasi · ${drillGroup}` : "Komposisi by Lokasi"}
-                    subtitle={compositionUnit === "juta" ? `Nilai (${valLabel})` : `Qty (${qtyLabel})`}
-                    unit={compositionUnitLabel}
-                    slotId="chart-location"
-                    actions={compositionUnitToggle}
-                    mergeOthers={true}
-                    maxItems={8}
-                    height={160}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 flex-shrink-0">
+                  <div className="min-w-0 h-[200px] lg:h-[220px]">
+                    <DistributionChart
+                      data={chemicalExpiryPie}
+                      title={drillGroup ? `Expired Status · ${drillGroup}` : "Expired Status"}
+                      subtitle={compositionUnit === "juta" || compositionUnit === "rp" ? `Nilai (${valLabel})` : `Tonase (${qtyLabel})`}
+                      unit={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
+                      slotId="chart-pie"
+                      actions={expiredStatusFilterAction}
+                      mergeOthers={false}
+                      sortByValue={false}
+                      allowZeroValues={true}
+                      selectedLabel={
+                        expiryFilter === "Expired"
+                          ? "Expired"
+                          : expiryFilter === "<=30 d"
+                            ? "<=30 Hari"
+                            : expiryFilter === "31-90 d"
+                              ? "31–90 Hari"
+                              : expiryFilter === ">90 d"
+                                ? "> 90 Hari"
+                                : null
+                      }
+                      onItemClick={(name) => {
+                        if (name === "Expired") {
+                          setExpiryFilter((prev) => (prev === "Expired" ? "ALL" : "Expired"));
+                        } else if (name === "<=30 Hari") {
+                          setExpiryFilter((prev) => (prev === "<=30 d" ? "ALL" : "<=30 d"));
+                        } else if (name === "31–90 Hari") {
+                          setExpiryFilter((prev) => (prev === "31-90 d" ? "ALL" : "31-90 d"));
+                        } else if (name === "> 90 Hari") {
+                          setExpiryFilter((prev) => (prev === ">90 d" ? "ALL" : ">90 d"));
+                        }
+                      }}
+                      height={160}
+                    />
+                  </div>
+                  <div className="min-w-0 h-[200px] lg:h-[220px]">
+                    <DistributionChart
+                      data={pieByLocationScoped}
+                      title={drillGroup ? `End Stock by Location · ${drillGroup}` : "End Stock by Location"}
+                      subtitle={compositionUnit === "juta" || compositionUnit === "rp" ? `Nilai (${valLabel})` : `Qty (${qtyLabel})`}
+                      unit={compositionUnitLabel}
+                      slotId="chart-location"
+                      actions={null}
+                      mergeOthers={false}
+                      selectedLabel={drillLocationGroup}
+                      onItemClick={(name) => setDrillLocationGroup((prev) => (prev === name ? null : name))}
+                      height={160}
+                    />
+                  </div>
                 </div>
-                <div className="min-w-0 max-h-[280px] lg:max-h-[300px] overflow-hidden">
-                  <AgingByGroupPanel
-                    summary={chemicalExpirySummary}
-                    byGroup={chemicalExpiryByGroup}
-                    config={CHEMICAL_EXPIRY_CONFIG}
-                    qtyLabel={compositionUnit === "juta" ? valLabel : qtyLabel}
-                    overAgedValue={0}
-                    filterHint={drillGroup}
-                    selectedGroup={drillGroup}
-                    onSelectGroup={(g) => setDrillGroup((prev) => (prev === g ? null : g))}
-                    title="Expiry Status"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 flex-1">
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[218px]"}`}>
+                    <ItemsVsSafetyDetailPanel
+                      items={chemicalExpiryByItem}
+                      config={CHEMICAL_EXPIRY_CONFIG}
+                      qtyLabel={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
+                      filterHint={drillGroup}
+                      selectedItem={drillItem}
+                      onSelectItem={(itemNama) => setDrillItem((prev) => (prev === itemNama ? null : itemNama))}
+                      title="Expired Status by Group"
+                    />
+                  </div>
+                  <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[218px]"}`}>
+                    <RankingChart
+                      data={chemicalLocationDetail}
+                      title={drillLocationGroup ? `Detail Lokasi · ${drillLocationGroup}` : "Detail End Stock by Location"}
+                      subtitle={
+                        drillLocationGroup
+                          ? `Lokasi di ${drillLocationGroup} (${compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel})`
+                          : `Per NmLokasi (${compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel})`
+                      }
+                      valueLabel={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
+                      slotId="chart-location-detail"
+                      actions={null}
+                      height={160}
+                      labelWidth={85}
+                      labelMaxLen={16}
+                      selectedLabel={drillLocation}
+                      onBarClick={(loc) => setDrillLocation((prev) => (prev === loc ? null : loc))}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -2834,23 +3215,15 @@ export default function StockBarangPage({
           isChemical ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-h-0 h-full">
               <DistributionChart
-                data={chemicalExpiryBuckets.map((b) => ({
-                  name: b.label,
-                  value: compositionUnit === "juta" ? b.val : b.qty,
-                  color:
-                    b.label === "Expired"
-                      ? "#EF4444"
-                      : b.label === "≤30 d"
-                        ? "#F59E0B"
-                        : b.label === "31–90 d"
-                          ? "#38BDF8"
-                          : "#10B981",
-                }))}
+                data={chemicalExpiryPie}
                 title="Expired Status"
-                subtitle={compositionUnit === "juta" ? `Nilai (${valLabel})` : `Qty (${qtyLabel})`}
-                unit={compositionUnit === "juta" ? valLabel : qtyLabel}
+                subtitle={compositionUnit === "juta" || compositionUnit === "rp" ? `Nilai (${valLabel})` : `Tonase (${qtyLabel})`}
+                unit={compositionUnit === "juta" || compositionUnit === "rp" ? valLabel : qtyLabel}
                 slotId="chart-pie"
+                actions={compositionUnitToggle}
                 mergeOthers={false}
+                sortByValue={false}
+                allowZeroValues={true}
                 height={110}
               />
               <ChemicalExpiryPanel
@@ -3239,12 +3612,12 @@ function ItemsVsSafetyDetailPanel({
           {items.length === 0 ? (
             <p className="text-[9px] text-slate-400 italic text-center py-3">Tidak ada data item</p>
           ) : (
-            items.map((row) => {
+            items.map((row, idx) => {
               const total = row.total || 1;
               const active = selectedItem && (selectedItem === row.nama || selectedItem === row.itemId);
               return (
                 <div
-                  key={`${row.itemId}-${row.nama}`}
+                  key={`${row.itemId}-${row.nama}-${row.lokasi || ""}-${idx}`}
                   role="button"
                   tabIndex={0}
                   onClick={() => onSelectItem?.(row.nama)}
@@ -3254,14 +3627,16 @@ function ItemsVsSafetyDetailPanel({
                       ? "bg-brand-blue/15 ring-1 ring-brand-blue/40"
                       : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                   }`}
-                  title={`${row.itemId} · ${row.nama} (Grup: ${row.group})`}
+                  title={`${row.itemId} · ${row.nama}${row.lokasi && row.lokasi !== "–" ? ` (${row.lokasi})` : ""} (Grup: ${row.group})`}
                 >
                   <div
                     className={`w-[110px] sm:w-[140px] flex-shrink-0 text-[9px] sm:text-[10px] font-semibold truncate text-left ${
                       active ? "text-brand-blue dark:text-brand-blue-dark" : "text-slate-700 dark:text-[#E2E8F0]"
                     }`}
                   >
-                    <span className="text-[8px] font-mono opacity-60 block leading-tight truncate">{row.itemId}</span>
+                    <span className="text-[8px] font-mono opacity-60 block leading-tight truncate">
+                      {row.itemId}{row.lokasi && row.lokasi !== "–" ? ` · ${row.lokasi}` : ""}
+                    </span>
                     <span className="truncate block leading-tight">{row.nama}</span>
                   </div>
                   <div className="flex-1 h-3 sm:h-3.5 rounded-sm overflow-hidden flex bg-slate-100 dark:bg-slate-800 min-w-0">
@@ -3600,7 +3975,7 @@ function DrillItemPanel({
             <tr className="text-slate-500 dark:text-[#94A3B8]">
               <th className="px-1.5 py-1 font-bold">Item</th>
               <th className="px-1.5 py-1 font-bold">Lokasi</th>
-              {showExpired && <th className="px-1.5 py-1 font-bold">Expiry</th>}
+              {showExpired && <th className="px-1.5 py-1 font-bold">Expired</th>}
               <th className="px-1.5 py-1 font-bold text-right">End</th>
               <th className="px-1.5 py-1 font-bold text-right">End Stock (Rp)</th>
               {!hideGapStatus && <th className="px-1.5 py-1 font-bold text-right">Gap</th>}
@@ -3722,7 +4097,7 @@ function ChemicalExpiryPanel({
 }) {
   return (
     <ChartCard
-      title="Expiry Status"
+      title="Expired Status"
       subtitle={`${totalBatch} batch · Qty (${qtyLabel}) · Value (${valLabel})`}
       actions={
         overOneYearCount > 0 ? (
@@ -3736,7 +4111,7 @@ function ChemicalExpiryPanel({
         <table className="w-full text-[9px] sm:text-[10px]">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-[#94A3B8]">
-              <th className="text-left font-bold px-1.5 py-1">Expiry</th>
+              <th className="text-left font-bold px-1.5 py-1">Expired</th>
               <th className="text-right font-bold px-1.5 py-1">Qty ({qtyLabel})</th>
               <th className="text-right font-bold px-1.5 py-1">Qty %</th>
               <th className="text-right font-bold px-1.5 py-1">Value ({valLabel})</th>

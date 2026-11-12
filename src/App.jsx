@@ -10,7 +10,6 @@ import PresentTopbar from "./shared/components/PresentTopbar";
 import SEO from "./shared/components/SEO";
 
 // ── Code Splitting via React.lazy untuk memangkas TBT & bundle size awal ──
-const DashboardOverview     = React.lazy(() => import("./features/dashboard/pages/DashboardPage"));
 const FGRollPage            = React.lazy(() => import("./features/fg-roll/pages/FGRollPage"));
 const FGSheeterPage         = React.lazy(() => import("./features/fg-sheeter/pages/FGSheeterPage"));
 const RawMaterialPage       = React.lazy(() => import("./features/stock/pages/RawMaterialPage"));
@@ -42,7 +41,6 @@ function LoginLoadingFallback() {
 }
 
 const PAGES = {
-  dashboard:             { Component: DashboardOverview,      title: "Dashboard Overview",      subtitle: "Ringkasan Stok & Aktivitas Terkini" },
   "fg-roll":             { Component: FGRollPage,             title: "FG Roll",                 subtitle: "Finished Goods Roll" },
   "fg-sheeter":          { Component: FGSheeterPage,          title: "FG Sheeter",              subtitle: "Finished Goods Sheeter" },
   "raw-material":        { Component: RawMaterialPage,        title: "Raw Material",            subtitle: "Bahan Baku (Tipe B)" },
@@ -144,7 +142,7 @@ function PresentationScaleWrapper({ active, children }) {
 }
 
 function AppContent() {
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState("fg-roll");
   // Default: sidebar tertutup saat pertama kali buka web pada mobile/tab
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const { presentMode, setPresentMode } = usePresentation();
@@ -178,7 +176,7 @@ function AppContent() {
     );
   }
 
-  const { Component: ActivePage, title, subtitle } = PAGES[activePage] ?? PAGES.dashboard;
+  const { Component: ActivePage, title, subtitle } = PAGES[activePage] ?? PAGES["fg-roll"];
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 dark:bg-[#12181F] dark:text-[#F8FAFC] antialiased">

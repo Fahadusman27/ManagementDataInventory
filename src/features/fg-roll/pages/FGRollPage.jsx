@@ -187,7 +187,14 @@ function QualityEndStockTable({ rows, unitLabel, total }) {
 }
 
 /** Interval aging stock (bulan) untuk pie Komposisi Stock Aging */
-const AGING_BUCKETS = ["1–3 bln", "3–6 bln", "6–9 bln", "9–12 bln"];
+const AGING_BUCKETS = ["3–6 bln", "6–9 bln", "9–12 bln", "> 1 Thn"];
+
+const AGING_BUCKET_COLORS = {
+  "3–6 bln": "#3B82F6",
+  "6–9 bln": "#F59E0B",
+  "9–12 bln": "#F97316",
+  "> 1 Thn": "#EF4444",
+};
 
 function parseAgingMonths(row, refIso) {
   const usia = String(row?.usiaStock ?? row?.UsiaStock ?? row?.usia_stock ?? "").trim();
@@ -216,13 +223,44 @@ function parseAgingMonths(row, refIso) {
   return null;
 }
 
-function agingBucketLabel(months) {
-  if (months == null || Number.isNaN(months) || months < 1) return null;
-  if (months < 3) return "1–3 bln";
+// Cek apakah item berumur > 1 tahun (365 hari / 12 bulan)
+function isOverOneYear(item, refDateStr) {
+  if (item?.tglLHP && refDateStr) {
+    const dLHP = new Date(item.tglLHP);
+    const dRef = new Date(refDateStr);
+    if (!isNaN(dLHP.getTime()) && !isNaN(dRef.getTime())) {
+      const diffDays = (dRef.getTime() - dLHP.getTime()) / (1000 * 60 * 60 * 24);
+      if (diffDays >= 365) return true;
+    }
+  }
+  const uStock = item?.usiaStock ?? item?.UsiaStock ?? item?.usia_stock;
+  if (uStock && uStock !== "–") {
+    const s = String(uStock).toLowerCase();
+    if (
+      s.includes("> 1 th") ||
+      s.includes("> 1 tahun") ||
+      s.includes("> 12 bln") ||
+      s.includes("> 12 bulan") ||
+      s.includes("> 365")
+    ) {
+      return true;
+    }
+    const numAge = parseFloat(String(uStock).replace(/[^0-9.]/g, ""));
+    if (!isNaN(numAge) && numAge >= 365) return true;
+  }
+  const months = parseAgingMonths(item, refDateStr);
+  if (months != null && !Number.isNaN(months) && months >= 12) return true;
+  return false;
+}
+
+function agingBucketLabel(row, refIso) {
+  if (isOverOneYear(row, refIso)) return "> 1 Thn";
+  const months = parseAgingMonths(row, refIso);
+  if (months == null || Number.isNaN(months) || months < 3) return null;
   if (months < 6) return "3–6 bln";
   if (months < 9) return "6–9 bln";
   if (months < 12) return "9–12 bln";
-  return null;
+  return "> 1 Thn";
 }
 
 // ── Client-side In-Memory Cache ─────────────────────────────
@@ -612,33 +650,6 @@ export default function FGRollPage() {
     const minDate = startDate && dates.includes(startDate) ? startDate : dates.at(0);  // hari awal dalam range
     const maxDate = endDate && dates.includes(endDate) ? endDate : dates.at(-1);       // hari akhir dalam range
 
-    // Cek apakah item berumur > 1 tahun (365 hari) dari tanggal referensi (maxDate)
-    const isOverOneYear = (item, refDateStr) => {
-      if (item.tglLHP && refDateStr) {
-        const dLHP = new Date(item.tglLHP);
-        const dRef = new Date(refDateStr);
-        if (!isNaN(dLHP.getTime()) && !isNaN(dRef.getTime())) {
-          const diffDays = (dRef.getTime() - dLHP.getTime()) / (1000 * 60 * 60 * 24);
-          if (diffDays >= 365) return true;
-        }
-      }
-      if (item.usiaStock && item.usiaStock !== "–") {
-        const numAge = parseFloat(String(item.usiaStock).replace(/[^0-9.]/g, ""));
-        if (!isNaN(numAge) && numAge >= 365) return true;
-        const s = String(item.usiaStock).toLowerCase();
-        if (
-          s.includes("> 1 th") ||
-          s.includes("> 1 tahun") ||
-          s.includes("> 12 bln") ||
-          s.includes("> 12 bulan") ||
-          s.includes("> 365")
-        ) {
-          return true;
-        }
-      }
-      return false;
-    };
-
     let begin = 0;
     let end = 0;
     let aged = 0;
@@ -758,7 +769,7 @@ export default function FGRollPage() {
       .sort((a, b) => b.value - a.value);
   }, [getDataFor, getCompositionVal, endDate]);
 
-  // Komposisi Stock Aging (1–12 bln)
+  // Komposisi Stock Aging (3–6 bln, 6–9 bln, 9–12 bln, > 1 Thn)
   const agingPieData = useMemo(() => {
     const data = getDataFor("chart-aging");
     const targetDate =
@@ -770,14 +781,18 @@ export default function FGRollPage() {
     const map = {};
     data.forEach((r) => {
       if (targetDate && r.tanggal !== targetDate) return;
-      const months = parseAgingMonths(r, refIso);
-      const label = agingBucketLabel(months);
-      if (!label) return;
       const v = getCompositionVal(r);
+      if (v <= 0) return;
+      const label = agingBucketLabel(r, refIso);
+      if (!label) return;
       map[label] = (map[label] || 0) + v;
     });
     return AGING_BUCKETS
-      .map((name) => ({ name, value: Number((map[name] || 0).toFixed(2)) }))
+      .map((name) => ({
+        name,
+        value: Number((map[name] || 0).toFixed(2)),
+        color: AGING_BUCKET_COLORS[name],
+      }))
       .filter((d) => d.value > 0);
   }, [getDataFor, getCompositionVal, endDate]);
 
@@ -1408,18 +1423,12 @@ export default function FGRollPage() {
               <DistributionChart
                 data={agingPieData}
                 title="Komposisi Stock Aging"
-                subtitle={
-                  compositionUnit === "juta"
-                    ? "Interval 1–12 bln · Juta Rp"
-                    : compositionUnit === "rp"
-                      ? "Interval 1–12 bln · Rp"
-                      : compositionUnit === "kg"
-                        ? "Interval 1–12 bln · kg"
-                        : "Interval 1–12 bln · Ton"
-                }
+                subtitle={`Proporsi usia stock · ${compositionUnitLabel}`}
                 unit={compositionUnitLabel}
                 slotId="chart-aging"
                 height={96}
+                mergeOthers={false}
+                sortByValue={false}
               />
             </div>
           </div>

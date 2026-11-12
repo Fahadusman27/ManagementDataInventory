@@ -24,11 +24,11 @@ func NewFGSheeterRepository(db *sql.DB) FGSheeterRepository {
 }
 
 func (r *fgSheeterRepository) GetInventoryFGSheeter(ctx context.Context, dariTanggal, sampaiTanggal time.Time) ([]model.InventoryFGSheeter, error) {
-	query := `EXEC dbo.P_InventoryFG_Sheeter @p1, @p2`
+	query := `EXEC dbo.P_InventoryFG_Sheeter @@DariTanggal = @p1, @@SampaiTanggal = @p2, @@Display = 'Web'`
 
 	rows, err := r.db.QueryContext(ctx, query,
-		dariTanggal.Format("2006-01-02"),
-		sampaiTanggal.Format("2006-01-02"),
+		sql.Named("p1", dariTanggal.Format("2006-01-02")),
+		sql.Named("p2", sampaiTanggal.Format("2006-01-02")),
 	)
 	if err != nil {
 		return nil, err
@@ -164,12 +164,18 @@ func (r *fgSheeterRepository) GetInventoryFGSheeter(ctx context.Context, dariTan
 
 // GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
 func (r *fgSheeterRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
-	query := `SELECT TOP 1 Kapasitas FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+	targetType := strings.TrimSpace(tipe)
+	if targetType == "" {
+		targetType = "FG Sheeter"
+	}
+
+	query := `SELECT ISNULL(SUM(Kapasitas), 0) FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
 	var raw interface{}
-	err := r.db.QueryRowContext(ctx, query, strings.TrimSpace(tipe)).Scan(&raw)
+	err := r.db.QueryRowContext(ctx, query, sql.Named("p1", targetType)).Scan(&raw)
 	if err != nil {
-		fallbackQuery := `SELECT TOP 1 Kapasitas FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, strings.TrimSpace(tipe)).Scan(&raw)
+		// Fallback tanpa skema dbo jika tabel berada pada skema selain dbo
+		fallbackQuery := `SELECT ISNULL(SUM(Kapasitas), 0) FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, sql.Named("p1", targetType)).Scan(&raw)
 		if errFallback != nil {
 			return 0, err
 		}

@@ -262,12 +262,18 @@ func toStr(val interface{}) string {
 
 // GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
 func (r *stockRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
-	query := `SELECT TOP 1 Kapasitas FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+	targetType := strings.TrimSpace(tipe)
+	if targetType == "" {
+		targetType = "B"
+	}
+
+	query := `SELECT ISNULL(SUM(Kapasitas), 0) FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
 	var raw interface{}
-	err := r.db.QueryRowContext(ctx, query, strings.TrimSpace(tipe)).Scan(&raw)
+	err := r.db.QueryRowContext(ctx, query, sql.Named("p1", targetType)).Scan(&raw)
 	if err != nil {
-		fallbackQuery := `SELECT TOP 1 Kapasitas FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, strings.TrimSpace(tipe)).Scan(&raw)
+		// Fallback tanpa skema dbo jika tabel berada pada skema selain dbo
+		fallbackQuery := `SELECT ISNULL(SUM(Kapasitas), 0) FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
+		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, sql.Named("p1", targetType)).Scan(&raw)
 		if errFallback != nil {
 			return 0, err
 		}
@@ -293,6 +299,7 @@ func (r *stockRepository) GetWarehouseCapacity(ctx context.Context, tipe string)
 		fmt.Sscanf(v, "%f", &f)
 		return f, nil
 	default:
-		return 0, fmt.Errorf("tipe kapasitas tidak didukung: %T", raw)
+		return 0, fmt.Errorf("tipe tidak dikenal untuk Kapasitas: %T", raw)
 	}
 }
+
