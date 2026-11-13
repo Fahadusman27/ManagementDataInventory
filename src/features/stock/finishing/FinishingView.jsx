@@ -95,6 +95,7 @@ export default function FinishingView({
         <DistributionChart
           data={agingSummaryScoped
             .filter((s) => s.value > 0)
+            .filter((s) => agingFilter === "ALL" || s.key === agingFilter)
             .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
           title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
           subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
@@ -119,6 +120,7 @@ export default function FinishingView({
               </select>
             </div>
           }
+          selectedLabel={AGING_CONFIGS.P?.labels?.[agingFilter] || null}
           onItemClick={(entry) => {
             if (!entry?.name) return;
             const cfg = AGING_CONFIGS.P;

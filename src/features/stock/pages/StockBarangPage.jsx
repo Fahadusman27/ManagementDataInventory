@@ -397,9 +397,9 @@ export default function StockBarangPage({
           }
         } else if (agingUnit === "juta") {
           const rpKey = `${k}Rp`;
-          totals[k] += valMultiplier(num(r.raw[rpKey] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? 0));
+          totals[k] += valMultiplier(num(r.raw[rpKey] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? r[rpKey] ?? 0));
         } else {
-          totals[k] += qty(num(r.raw[k]));
+          totals[k] += qty(num(r.raw[k] ?? r[k]));
         }
       });
     });
@@ -481,10 +481,10 @@ export default function StockBarangPage({
         agingCategoryConfig.keys.forEach((k) => { map[key][k] = 0; });
       }
       agingCategoryConfig.keys.forEach((k) => {
-        if (tipe === "R" && agingFilter !== "ALL" && k !== agingFilter) return;
+        if (agingFilter !== "ALL" && k !== agingFilter) return;
         const v = tipe === "R"
           ? (agingUnit === "juta" ? valMultiplier(getFuelAgingValue(r, k, true)) : qty(getFuelAgingValue(r, k, false)))
-          : (agingUnit === "juta" ? valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? 0)) : qty(num(r.raw[k])));
+          : (agingUnit === "juta" ? valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? r[`${k}Rp`] ?? 0)) : qty(num(r.raw[k] ?? r[k])));
         map[key][k] += v;
         map[key].total += v;
       });
@@ -505,14 +505,15 @@ export default function StockBarangPage({
         total: 0,
       };
       agingCategoryConfig.keys.forEach((k) => {
+        if (agingFilter !== "ALL" && k !== agingFilter) return;
         const v = tipe === "R"
           ? (agingUnit === "juta" ? valMultiplier(getFuelAgingValue(r, k, true)) : qty(getFuelAgingValue(r, k, false)))
-          : (agingUnit === "juta" ? valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? 0)) : qty(num(r.raw[k])));
+          : (agingUnit === "juta" ? valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? r[`${k}Rp`] ?? 0)) : qty(num(r.raw[k] ?? r[k])));
         itemRow[k] = v;
         itemRow.total += v;
       });
-      // Tampilkan semua detail item (fallback ke endQty jika total aging kosong)
-      if (itemRow.total === 0 && (num(r.endQty) > 0 || num(r.endRp) > 0)) {
+      // Tampilkan semua detail item (fallback ke endQty jika total aging kosong dan tidak filter aging)
+      if (agingFilter === "ALL" && itemRow.total === 0 && (num(r.endQty) > 0 || num(r.endRp) > 0)) {
         const fallbackVal = agingUnit === "juta" ? valMultiplier(r.endRp) : qty(r.endQty);
         const undefKey = agingCategoryConfig.keys.includes("Aging_Undefined")
           ? "Aging_Undefined"
@@ -520,10 +521,12 @@ export default function StockBarangPage({
         itemRow[undefKey] = fallbackVal;
         itemRow.total = fallbackVal;
       }
-      list.push(itemRow);
+      if (agingFilter === "ALL" || itemRow.total > 0) {
+        list.push(itemRow);
+      }
     });
     return list.sort((a, b) => b.total - a.total);
-  }, [drillGroup, scopedData, filteredData, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe]);
+  }, [drillGroup, scopedData, filteredData, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe, agingFilter]);
 
   // Aging summary ikut drillGroup
   const agingSummaryScoped = useMemo(() => {
@@ -540,9 +543,9 @@ export default function StockBarangPage({
             totals[k] += qty(getFuelAgingValue(r, k, false));
           }
         } else if (agingUnit === "juta") {
-          totals[k] += valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? 0));
+          totals[k] += valMultiplier(num(r.raw[`${k}Rp`] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? r[`${k}Rp`] ?? 0));
         } else {
-          totals[k] += qty(num(r.raw[k]));
+          totals[k] += qty(num(r.raw[k] ?? r[k]));
         }
       });
     });
@@ -686,13 +689,20 @@ export default function StockBarangPage({
       if (!map[key]) {
         map[key] = { label: key, value: 0, qty: 0 };
       }
-      map[key].value += valMultiplier(r.endRp);
-      map[key].qty += qty(r.endQty);
+      const itemEndVal = (agingFilter !== "ALL")
+        ? valMultiplier(num(r.raw?.[`${agingFilter}Rp`] ?? r.raw?.[`${agingFilter}_Rp`] ?? r.raw?.[`${agingFilter}hRp`] ?? (r.endRp * ((qty(num(r.raw?.[agingFilter] ?? r[agingFilter]))) / (qty(r.endQty) || 1)))))
+        : valMultiplier(r.endRp);
+      const itemEndQty = (agingFilter !== "ALL")
+        ? qty(num(r.raw?.[agingFilter] ?? r[agingFilter]))
+        : qty(r.endQty);
+
+      map[key].value += itemEndVal;
+      map[key].qty += itemEndQty;
     });
     return Object.values(map)
       .filter((r) => r.value > 0 || r.qty > 0)
       .sort((a, b) => b.value - a.value);
-  }, [filteredData, valMultiplier, qty]);
+  }, [filteredData, valMultiplier, qty, agingFilter]);
 
   // Pie by group scoped
   const pieByGroupScoped = useMemo(() => {
@@ -1217,7 +1227,7 @@ export default function StockBarangPage({
       {(() => {
         const hideCardQty = isFuel || isGeneral || isFinishing || isSpareparts;
         return (
-          <div className={`grid grid-cols-2 md:grid-cols-3 ${isGeneral ? "lg:grid-cols-5" : "lg:grid-cols-6"} ${presentMode ? "gap-1.5" : "gap-2"}`}>
+          <div className={`grid grid-cols-2 md:grid-cols-3 ${isGeneral || isSpareparts ? "lg:grid-cols-5" : "lg:grid-cols-6"} ${presentMode ? "gap-1.5" : "gap-2"}`}>
             <SummaryCard
               title="Begin Stock"
               qty={hideCardQty ? null : summary.beginQty}
@@ -1289,7 +1299,7 @@ export default function StockBarangPage({
                 valueFirst={false}
                 caption={`${belowSafetyItems.length || summary.unsafeCount || 0} item di bawah safety`}
               />
-            ) : isGeneral ? null : hasSafetyStock ? (
+            ) : isGeneral || isSpareparts ? null : hasSafetyStock ? (
               <SummaryCard
                 title="Below Safety"
                 qty={belowSafetyItems.length || summary.unsafeCount || 0}
@@ -1560,7 +1570,7 @@ export default function StockBarangPage({
           {(rmViewTab === "charts" || rmViewTab === "all") && (
             <SparepartsView
               presentMode={presentMode}
-              isSpareparts={isSpareparts}
+              isSpareparts={isSpareparts || isGeneral}
               drillGroup={drillGroup}
               setDrillGroup={setDrillGroup}
               drillItem={drillItem}

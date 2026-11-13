@@ -91,6 +91,7 @@ export default function RawMaterialView({
         <DistributionChart
           data={agingSummaryScoped
             .filter((s) => s.value > 0)
+            .filter((s) => agingFilter === "ALL" || s.key === agingFilter)
             .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
           title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
           subtitle={`Proporsi usia (${agingUnit === "juta" ? valLabel : qtyLabel})`}
@@ -108,10 +109,13 @@ export default function RawMaterialView({
                 title="Filter Usia Stock"
               >
                 <option value="ALL">Semua Usia Stock</option>
-                <option value="Aging_1_6Month">1–6 Bulan</option>
-                <option value="Aging_7_12Month">7–12 Bulan</option>
-                <option value="Aging_Over1Year">&gt; 1 Tahun</option>
-                <option value="Aging_Undefined">Undefined</option>
+                {agingCategoryConfig?.keys
+                  ?.filter((k) => k !== "Aging_Undefined")
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {agingCategoryConfig.labels[k] || k}
+                    </option>
+                  ))}
               </select>
             </div>
           }

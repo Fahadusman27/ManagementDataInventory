@@ -154,40 +154,50 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
     const FlagSafetyStock = num(r.FlagSafetyStock);
 
     // 29 Kolom Spesifik Raw Material
-    const ItemID = val(r.ItemID) ?? "–";
-    const NamaRM = val(r.Nama) ?? "–";
+    const ItemID = val(r.ItemID ?? r.ItemId ?? r.KdBrg) ?? "–";
+    const NamaRM = val(r.Nama ?? r.NmBrg) ?? "–";
     const TipeRM = val(r.Tipe) ?? "B";
-    const GroupPPIC = val(r.GroupPPIC) ?? "–";
+    const GroupPPIC = val(r.GroupPPIC ?? r.group) ?? "–";
     const SafetyStockRM = num(r.SafetyStock);
     const FlagSafetyStockRM = num(r.FlagSafetyStock);
-    const DeptID_SPI = val(r.DeptID_SPI) ?? "–";
-    const BeginStock_Unit = num(r.BeginStock_Unit);
-    const InBPB_Unit = num(r.InBPB_Unit);
-    const InBPB_Rp = num(r.InBPB_Rp);
-    const InNota_Unit = num(r.InNota_Unit);
-    const InRET_Unit = num(r.InRET_Unit);
+    const DeptID_SPI = val(r.DeptID_SPI ?? r.DeptID) ?? "–";
+    const BeginStock_Unit = num(r.BeginStock_Unit ?? r.BeginStock);
+    const InBPB_Unit = num(r.InBPB_Unit ?? r.InBPBP_Unit ?? r.InBPB ?? r.InBPBP);
+    const InBPB_Rp = num(r.InBPB_Rp ?? r.InBPBP_Rp);
+    const InNota_Unit = num(r.InNota_Unit ?? r.InNota);
+    const InRET_Unit = num(r.InRET_Unit ?? r.InRET);
     const InRET_Rp = num(r.InRET_Rp);
-    const OutUSE_Unit = num(r.OutUSE_Unit);
-    const OutNota_Unit = num(r.OutNota_Unit);
-    const EndStock_Unit = num(r.EndStock_Unit);
+    const OutUSE_Unit = num(r.OutUSE_Unit ?? r.OutUSE);
+    const OutNota_Unit = num(r.OutNota_Unit ?? r.OutNota);
+    const EndStock_Unit = num(r.EndStock_Unit ?? r.EndStock);
     const Aging_1_6Month = num(r.Aging_1_6Month);
     const Aging_7_12Month = num(r.Aging_7_12Month);
-    const Aging_Over1Year = num(r.Aging_Over1Year ?? (tipe === "R" ? r.Aging_Over6Month : 0));
+    const Aging_Over1Year = num(r.Aging_Over1Year ?? ((tipe === "R" || tipe === "A") ? r.Aging_Over6Month : 0));
     const Aging_Undefined = num(r.Aging_Undefined);
     const Aging_1_6MonthRp = num(r.Aging_1_6MonthRp);
     const Aging_7_12MonthRp = num(r.Aging_7_12MonthRp);
-    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? r.Aging_Over1YearhRp ?? (tipe === "R" ? r.Aging_Over6MonthRp : 0));
+    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? r.Aging_Over1YearhRp ?? ((tipe === "R" || tipe === "A") ? r.Aging_Over6MonthRp : 0));
     const Aging_UndefinedRp = num(r.Aging_UndefinedRp);
 
-    // Finishing Material (P) & Fuel (R) Aging Fields
+    // Finishing Material (P) Aging Fields
+    const Aging_1_2Month = num(r.Aging_1_2Month);
+    const Aging_3_6Month = num(r.Aging_3_6Month);
+    const Aging_Over6Month = num(r.Aging_Over6Month);
+    const Aging_1_2MonthRp = num(r.Aging_1_2MonthRp);
+    const Aging_3_6MonthRp = num(r.Aging_3_6MonthRp);
+    const Aging_Over6MonthRp = num(r.Aging_Over6MonthRp);
+
+    // Fuel (R) Aging Fields
     const Aging_7_9Month = num(r.Aging_7_9Month);
     const Aging_10_12Month = num(r.Aging_10_12Month);
     const Aging_7_9MonthRp = num(r.Aging_7_9MonthRp);
     const Aging_10_12MonthRp = num(r.Aging_10_12MonthRp);
 
     // General Material (A) Aging Fields
-    const Aging_1_9Month = num(r.Aging_1_9Month);
-    const Aging_1_9MonthRp = num(r.Aging_1_9MonthRp);
+    const rawAging1_9 = num(r.Aging_1_9Month);
+    const rawAging1_9Rp = num(r.Aging_1_9MonthRp);
+    const Aging_1_9Month = rawAging1_9 > 0 ? rawAging1_9 : (tipe === "A" ? num(r.Aging_1_2Month) + num(r.Aging_3_6Month) : 0);
+    const Aging_1_9MonthRp = rawAging1_9Rp > 0 ? rawAging1_9Rp : (tipe === "A" ? num(r.Aging_1_2MonthRp) + num(r.Aging_3_6MonthRp) : 0);
 
     // Spareparts (S) InBPBP & Aging Fields
     const InBPBP_Unit = num(r.InBPBP_Unit ?? r.InBPB_Unit);
@@ -236,6 +246,8 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
       JmlKemas,
       BeginStock,
       BeginStock_Rp,
+      InBPB: InBPBP,
+      InBPB_Rp: InBPBP_Rp,
       InBPBP,
       InBPBP_Rp,
       InNota,
@@ -287,7 +299,15 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
       Aging_Over1YearRp,
       Aging_UndefinedRp,
 
-      // Finishing Material (P) & Fuel (R) Aging Fields
+      // Finishing Material (P) Aging Fields
+      Aging_1_2Month,
+      Aging_3_6Month,
+      Aging_Over6Month,
+      Aging_1_2MonthRp,
+      Aging_3_6MonthRp,
+      Aging_Over6MonthRp,
+
+      // Fuel (R) Aging Fields
       Aging_7_9Month,
       Aging_10_12Month,
       Aging_7_9MonthRp,

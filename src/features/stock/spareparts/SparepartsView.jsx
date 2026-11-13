@@ -32,6 +32,7 @@ export default function SparepartsView({
           <DistributionChart
             data={agingSummaryScoped
               .filter((s) => s.value > 0)
+              .filter((s) => agingFilter === "ALL" || s.key === agingFilter)
               .map((s) => ({ name: s.label, value: s.value, color: s.color }))}
             title={drillGroup ? `Komposisi Aging · ${drillGroup}` : "Komposisi Aging Stock"}
             subtitle={
@@ -46,20 +47,19 @@ export default function SparepartsView({
             actions={
               isSpareparts ? (
                 <div className="flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                    Nilai (Rp)
-                  </span>
                   <select
                     value={agingFilter}
                     onChange={(e) => setAgingFilter(e.target.value)}
                     className="text-[10px] bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded px-1 py-0.5 text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
                   >
                     <option value="ALL">Semua Aging</option>
-                    <option value="Aging_1_3Month">1-3 Bulan</option>
-                    <option value="Aging_4_6Month">4-6 Bulan</option>
-                    <option value="Aging_7_9Month">7-9 Bulan</option>
-                    <option value="Aging_10_12Month">10-12 Bulan</option>
-                    <option value="Aging_Over1Year">&gt; 1 Tahun</option>
+                    {agingCategoryConfig?.keys
+                      ?.filter((k) => k !== "Aging_Undefined")
+                      .map((k) => (
+                        <option key={k} value={k}>
+                          {agingCategoryConfig.labels[k] || k}
+                        </option>
+                      ))}
                   </select>
                 </div>
               ) : (
