@@ -997,9 +997,9 @@ export default function StockBarangPage({
   );
 
   return (
-    <PageWrapper title={title}>
+    <PageWrapper title={title} className={presentMode ? "overflow-hidden" : ""}>
       {/* ── Toolbar: Filter Kategori & Global Controls ── */}
-      <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-xl px-2.5 py-2 shadow-xs space-y-2">
+      <div className={`bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] rounded-xl px-2.5 ${presentMode ? "py-1.5 space-y-1" : "py-2 space-y-2"} shadow-xs`}>
         <div className="flex items-center justify-between gap-2">
           {/* Left Controls: Group Filter */}
           <div className="flex items-center gap-1.5 min-w-0">
@@ -1221,7 +1221,7 @@ export default function StockBarangPage({
       )}
 
       {/* ── Summary KPI Cards ── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 ${presentMode ? "gap-1.5" : "gap-2"}`}>
         <SummaryCard
           title="Begin Stock"
           qty={isFuel ? null : summary.beginQty}

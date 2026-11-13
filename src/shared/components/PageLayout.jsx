@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { RefreshCw, BarChart2, Table2, FileSpreadsheet, Eye } from "lucide-react";
 
 /** Layout container untuk halaman */
-export function PageWrapper({ children }) {
+export function PageWrapper({ children, className = "" }) {
   return (
-    <div className="p-2 sm:p-2.5 md:p-3 space-y-1.5 sm:space-y-2 max-w-[1700px] mx-auto w-full animate-fade-in">
+    <div className={`p-2 sm:p-2.5 md:p-3 space-y-1.5 sm:space-y-2 max-w-[1700px] mx-auto w-full animate-fade-in ${className}`}>
       {children}
     </div>
   );

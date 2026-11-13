@@ -36,14 +36,14 @@ export default function ChemicalView({
 }) {
   return (
     <div
-      className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${
-        presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""
+      className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full ${
+        presentMode ? "lg:items-stretch lg:h-[440px]" : "lg:items-start"
       }`}
     >
       {/* KIRI: End vs Safety — scroll sendiri jika banyak baris */}
       <div
         className={`min-w-0 flex flex-col ${
-          presentMode ? "min-h-0 max-h-[calc(100vh-11rem)]" : "min-h-[420px] max-h-[70vh]"
+          presentMode ? "min-h-0 h-full" : "min-h-[420px] max-h-[70vh]"
         }`}
       >
         {drillGroup ? (
@@ -96,9 +96,9 @@ export default function ChemicalView({
       </div>
 
       {/* KANAN: Pasangan Expired Status (Atas) & Pasangan Location (Bawah) */}
-      <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
+      <div className={`min-w-0 flex flex-col gap-1.5 w-full ${presentMode ? "min-h-0 h-full justify-between" : "self-start"}`}>
         {/* Baris 1: Kiri Expired Status (Pie) · Kanan Expired Status by Group (Detail) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 ${presentMode ? "min-h-0 h-[calc(50%-3px)]" : ""}`}>
           <div
             className={`min-w-0 flex flex-col ${
               presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"
@@ -139,7 +139,7 @@ export default function ChemicalView({
                   setExpiryFilter((prev) => (prev === ">90 d" ? "ALL" : ">90 d"));
                 }
               }}
-              height={160}
+              height={presentMode ? 135 : 160}
             />
           </div>
           <div
@@ -162,7 +162,7 @@ export default function ChemicalView({
         </div>
 
         {/* Baris 2: Kiri End Stock by Location (Pie) · Kanan Detail End Stock by Location (Bar) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 ${presentMode ? "min-h-0 h-[calc(50%-3px)]" : ""}`}>
           <div
             className={`min-w-0 flex flex-col ${
               presentMode ? "min-h-0 h-full" : "h-[200px] lg:h-[220px]"
@@ -182,7 +182,7 @@ export default function ChemicalView({
               mergeOthers={false}
               selectedLabel={drillLocationGroup}
               onItemClick={(name) => setDrillLocationGroup((prev) => (prev === name ? null : name))}
-              height={160}
+              height={presentMode ? 135 : 160}
             />
           </div>
           <div
@@ -207,7 +207,7 @@ export default function ChemicalView({
               }
               slotId="chart-location-detail"
               actions={null}
-              height={160}
+              height={presentMode ? 135 : 160}
               labelWidth={85}
               labelMaxLen={16}
               selectedLabel={drillLocation}

@@ -22,13 +22,13 @@ export default function SparepartsView({
 }) {
   return (
     <div
-      className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full lg:items-start ${
-        presentMode ? "lg:min-h-[calc(100vh-11rem)]" : ""
+      className={`grid grid-cols-1 lg:grid-cols-2 gap-1.5 w-full ${
+        presentMode ? "lg:items-stretch lg:h-[440px]" : "lg:items-start"
       }`}
     >
       {/* KIRI: Komposisi Aging Stock (Dipindah ke Sisi Kiri untuk Spareparts & Highlight Rupiah) */}
-      <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
-        <div className="min-w-0 min-h-[200px] lg:min-h-[210px]">
+      <div className={`min-w-0 flex flex-col gap-1.5 w-full ${presentMode ? "min-h-0 h-full justify-between" : "self-start"}`}>
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(48%-3px)]" : "min-h-[200px] lg:min-h-[210px]"}`}>
           <DistributionChart
             data={agingSummaryScoped
               .filter((s) => s.value > 0)
@@ -42,7 +42,7 @@ export default function SparepartsView({
             unit={isSpareparts ? "Jt Rp" : (agingUnit === "juta" ? valLabel : qtyLabel)}
             slotId="chart-aging"
             mergeOthers={false}
-            height={150}
+            height={presentMode ? 135 : 150}
             actions={
               isSpareparts ? (
                 <div className="flex items-center gap-1">
@@ -91,7 +91,7 @@ export default function SparepartsView({
             }
           />
         </div>
-        <div className="min-w-0 min-h-[240px] lg:min-h-[280px]">
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(52%-3px)]" : "min-h-[240px] lg:min-h-[280px]"}`}>
           <AgingByGroupPanel
             summary={agingSummaryScoped}
             byGroup={agingByGroup}
@@ -112,8 +112,8 @@ export default function SparepartsView({
       </div>
 
       {/* KANAN: End Stock by Inventory Value by Group (Dipindah ke Sisi Kanan untuk Spareparts) */}
-      <div className="min-w-0 flex flex-col gap-1.5 self-start w-full">
-        <div className="min-w-0 min-h-[280px] lg:min-h-[320px]">
+      <div className={`min-w-0 flex flex-col gap-1.5 w-full ${presentMode ? "min-h-0 h-full" : "self-start"}`}>
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "min-h-[280px] lg:min-h-[320px]"}`}>
           <RankingChart
             data={endStockByGroupValue}
             title="End Stock by Inventory Value by Group"
@@ -124,7 +124,7 @@ export default function SparepartsView({
             }
             valueLabel={valLabel}
             slotId="chart-movement"
-            height={220}
+            height={presentMode ? 350 : 220}
             labelWidth={100}
             labelMaxLen={18}
             selectedLabel={drillGroup}
