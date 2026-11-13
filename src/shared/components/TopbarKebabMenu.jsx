@@ -21,8 +21,7 @@ export default function TopbarKebabMenu() {
 
   // Auth Context (User & Logout)
   const { user, logout } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const isPPIC = !isAdmin; // User role PPIC atau non-admin
+  const isPPIC = true; // Seluruh user terautentikasi adalah personil PPIC
 
   // Presentation Context
   const { presentMode, setPresentMode } = usePresentation();

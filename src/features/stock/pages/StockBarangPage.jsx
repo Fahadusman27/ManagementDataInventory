@@ -310,13 +310,13 @@ export default function StockBarangPage({
           const overKey = cfg.overAgedKey;
           const v = tipe === "R"
             ? getFuelAgingValue(r, overKey, false)
-            : num(r.raw[overKey]);
+            : num(r.raw[overKey] ?? r[overKey]);
           if (v > 0) {
             agedOverCount++;
             agedOverQty += qty(v);
             const directVal = tipe === "R"
               ? getFuelAgingValue(r, overKey, true)
-              : num(r.raw[`${overKey}Rp`] ?? r.raw[`${overKey}_Rp`] ?? r.raw[`${overKey}hRp`]);
+              : num(r.raw[`${overKey}Rp`] ?? r.raw[`${overKey}_Rp`] ?? r.raw[`${overKey}hRp`] ?? r[`${overKey}Rp`]);
             const rowEnd = Math.abs(Number(r.endQty) || 0);
             if (directVal > 0) {
               agedOverVal += valMultiplier(directVal);

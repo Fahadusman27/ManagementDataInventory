@@ -143,9 +143,9 @@ export default function LoginPage({
             />
           </div>
 
-          {/* "Admin Login" Title */}
+          {/* Title Header */}
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-wide">
-            Admin Login
+            Login
           </h1>
 
           {/* Red accent line kecil di bawah title */}

@@ -113,19 +113,23 @@ export default function FinishingView({
                 title="Filter Usia Stock"
               >
                 <option value="ALL">Semua Usia Stock</option>
-                <option value="Aging_1_6Month">1–6 Bulan</option>
-                <option value="Aging_7_9Month">7–9 Bulan</option>
-                <option value="Aging_10_12Month">10–12 Bulan</option>
-                <option value="Aging_Over1Year">&gt; 1 Tahun</option>
+                {(agingCategoryConfig || AGING_CONFIGS.P)?.keys
+                  ?.filter((k) => k !== "Aging_Undefined")
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {(agingCategoryConfig || AGING_CONFIGS.P).labels[k] || k}
+                    </option>
+                  ))}
               </select>
             </div>
           }
-          selectedLabel={AGING_CONFIGS.P?.labels?.[agingFilter] || null}
+          selectedLabel={(agingCategoryConfig || AGING_CONFIGS.P)?.labels?.[agingFilter] || null}
           onItemClick={(entry) => {
-            if (!entry?.name) return;
-            const cfg = AGING_CONFIGS.P;
+            const name = typeof entry === "string" ? entry : (entry?.name || entry?.label || "");
+            if (!name) return;
+            const cfg = agingCategoryConfig || AGING_CONFIGS.P;
             const foundKey = cfg?.keys.find(
-              (k) => cfg.labels[k] === entry.name || k === entry.name
+              (k) => cfg.labels[k] === name || k === name
             );
             if (foundKey) {
               setAgingFilter((prev) => (prev === foundKey ? "ALL" : foundKey));

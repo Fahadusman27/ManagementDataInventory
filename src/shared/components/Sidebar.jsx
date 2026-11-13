@@ -11,7 +11,7 @@ import {
   Lock,
 } from "lucide-react";
 
-// Seluruh halaman aktif untuk navigasi PPIC dan Admin
+// Seluruh halaman aktif untuk navigasi PPIC
 const ACTIVE_PAGES = new Set([
   "fg-roll",
   "fg-sheeter",
@@ -35,8 +35,6 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
 
   // Deteksi tampilan desktop vs mobile/tablet (breakpoint 1024px)
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -134,7 +132,7 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
         <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto custom-scrollbar">
           {NAV_ITEMS.map((item, idx) => {
             const isActive = activePage === item.id;
-            const isMaintenance = !isAdmin && !ACTIVE_PAGES.has(item.id);
+            const isMaintenance = !ACTIVE_PAGES.has(item.id);
             const prevItem = NAV_ITEMS[idx - 1];
             const showSection =
               isExpanded &&

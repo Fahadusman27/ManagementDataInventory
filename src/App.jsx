@@ -49,7 +49,7 @@ const PAGES = {
   "finishing-material":  { Component: FinishingMaterialPage,  title: "Finishing Material",      subtitle: "Finishing Material (Tipe P)" },
   "general-material":    { Component: GeneralMaterialPage,    title: "General Material",        subtitle: "General Material (Tipe A)" },
   spareparts:            { Component: SparepartsPage,         title: "Spareparts",              subtitle: "Suku Cadang (Tipe S)" },
-  login:                 { Component: LoginPage,              title: "Admin Login",             subtitle: "Autentikasi Pengguna" },
+  login:                 { Component: LoginPage,              title: "Login",                   subtitle: "Autentikasi Pengguna" },
 };
 
 function PresentationScaleWrapper({ active, children }) {
@@ -168,7 +168,7 @@ function AppContent() {
     return (
       <React.Suspense fallback={<LoginLoadingFallback />}>
         <SEO
-          title="Admin Login"
+          title="Login"
           description="Portal Login PPIC PT Adiprima Suraprinta. Akses resmi manajemen persediaan dan pergudangan."
         />
         <LoginPage />

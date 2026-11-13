@@ -121,7 +121,7 @@ Setiap fitur diisolasi dalam foldernya masing-masing:
 #### B. Layer Elemen Bersama (`src/shared/`)
 Tempat komponen dan konfigurasi yang dipakai lintas fitur:
 - **`shared/context/`**: State manajemen global aplikasi:
-  - `AuthContext.jsx`: Informasi sesi user login, token, auto-logout 30 menit inactivity, dan otorisasi role akun administrator.
+  - `AuthContext.jsx`: Informasi sesi user login, token, auto-logout 30 menit inactivity, dan validasi kredensial pengguna.
   - `DateRangeContext.jsx`: Sumber kebenaran tanggal aktif (`startDate`, `endDate`), preset waktu cepat, dan target filter.
   - `ChartTypeContext.jsx`: Registrasi slot grafik dan mekanisme ganti tipe Recharts secara live.
   - `PresentationContext.jsx`: Mode layar penuh (*fit-to-screen*) untuk proyektor ruang rapat.
@@ -281,41 +281,29 @@ HTTP Response  [middleware]  [routes]  [service]  (RAM Cache)  [r
 
 ---
 
-## 🔐 Sistem Hak Akses (Role & Otorisasi)
+## 🔐 Sistem Hak Akses (Otorisasi Pengguna)
 
-Aplikasi menerapkan sistem otentikasi ketat untuk menjaga keamanan data inventaris manufaktur.
-
-### 1. Hak Akses Administrator Sistem (Super Admin)
-Disediakan akun khusus Administrator sistem untuk keperluan audit dan pemeliharaan:
-- **Hak Akses Penuh**: Seluruh modul di sidebar aktif dan terbuka (tidak terkunci).
-- **Bypass Mode Pemeliharaan**: Modul berstatus pemeliharaan tetap dapat diakses secara normal.
-- Kartu KPI ringkasan terbuka penuh tanpa badge pemeliharaan.
-
-> [!NOTE]
-> File konfigurasi kredensial rahasia (`.env`) dan kata sandi akun tidak dicantumkan di dalam dokumentasi publik demi menjaga keamanan sistem (*Security Best Practices*). Hubungi Administrator / Tim IT untuk kredensial akses resmi.
-
-### 2. Hak Akses Personil Operasional (PPIC)
-- Menggunakan Nomor ID dan Password resmi yang terdaftar dengan hak akses departemen PPIC.
+Aplikasi menerapkan sistem otentikasi ketat untuk menjaga keamanan data inventaris manufaktur:
+- Menggunakan Nomor ID dan Password resmi yang terdaftar dengan hak akses departemen PPIC di database (`adi_persons.dbo.karyawan`).
 - Sistem backend secara otomatis memeriksa departemen karyawan: **Hanya personil dengan Kode Departemen `PPIC` yang diizinkan masuk**.
 - Karyawan non-PPIC akan ditolak secara otomatis demi kepatuhan SOP akses internal.
 
 ---
 
-## 🚧 Mode Maintenance & Kunci Keamanan
+## 📊 Status Modul & Kesiapan Sistem
 
-Untuk modul-modul inventaris yang masih dalam tahap integrasi data lebih lanjut, diterapkan pengaman antarmuka (*UI Safety Guard*):
+Seluruh modul inventaris telah terintegrasi secara penuh dengan sistem basis data operasional:
 
-| Modul / Halaman                 | Status User Biasa                  | Status Super Admin    |
-| ------------------------------- | ---------------------------------- | --------------------- |
-| **Dashboard Overview**          | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
-| **FG Roll (Finished Goods)**    | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
-| **FG Sheeter (Finished Goods)** | ✅ **Aktif & Terbuka**              | ✅ **Aktif & Terbuka** |
-| **Raw Material (Tipe B)**       | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Chemical (Tipe K)**           | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Fuel (Tipe R)**               | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Finishing Material (Tipe P)** | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **General Material (Tipe A)**   | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
-| **Spareparts (Tipe S)**         | 🔒 **Terkunci (Maintenance Popup)** | ✅ **Aktif & Terbuka** |
+| Modul / Halaman                 | Status Akses PPIC     |
+| ------------------------------- | --------------------- |
+| **FG Roll (Finished Goods)**    | ✅ **Aktif & Terbuka** |
+| **FG Sheeter (Finished Goods)** | ✅ **Aktif & Terbuka** |
+| **Raw Material (Tipe B)**       | ✅ **Aktif & Terbuka** |
+| **Chemical (Tipe K)**           | ✅ **Aktif & Terbuka** |
+| **Fuel (Tipe R)**               | ✅ **Aktif & Terbuka** |
+| **Finishing Material (Tipe P)** | ✅ **Aktif & Terbuka** |
+| **General Material (Tipe A)**   | ✅ **Aktif & Terbuka** |
+| **Spareparts (Tipe S)**         | ✅ **Aktif & Terbuka** |
 
 ### Perilaku Saat Modul Terkunci:
 1. Item di sidebar tetap terlihat (tidak disembunyikan agar struktur menu tetap rapi).
@@ -538,7 +526,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 ### 5. Komponen & State Bersama (`src/shared/`)
 
 #### Context Global (`src/shared/context/`)
-- **`AuthContext.jsx`**: State sesi login pengguna, token, listener auto-logout 30 menit tidak ada aktivitas, sinkronisasi status login lintas tab, dan otorisasi role akun administrator.
+- **`AuthContext.jsx`**: State sesi login pengguna, token, listener auto-logout 30 menit tidak ada aktivitas, dan sinkronisasi status login lintas tab.
 - **`DateRangeContext.jsx`**: Sumber kebenaran tanggal aktif (`startDate`, `endDate`), preset waktu cepat, dan target filter (grafik tertentu vs seluruh halaman).
 - **`ChartTypeContext.jsx`**: Registrasi slot grafik dan mekanisme switch tipe Recharts (Bar, Line, Area, Donut, dsb.) langsung via menu kebab Topbar.
 - **`PresentationContext.jsx`**: State dan toggle mode presentasi layar penuh (*fit-to-screen*) untuk meeting proyektor.
@@ -694,12 +682,8 @@ Semua endpoint API disajikan melalui port `:8080` (di-proxy oleh Vite melalui `/
 
 ### Langkah 3: Login ke Dashboard
 
-1. **Untuk Akses Administrator (Akses Penuh)**:
-   - Masukkan Nomor ID dan Password akun administrator resmi Anda.
-   - *Status: Membuka seluruh menu sidebar dan menonaktifkan status maintenance.*
-2. **Untuk Akses Karyawan PPIC**:
-   - Masukkan Nomor ID dan Password karyawan PPIC Anda yang telah terdaftar di database.
-   - *Status: Mengakses modul Dashboard, FG Roll, dan FG Sheeter (modul lainnya berstatus maintenance).*
+1. Masukkan Nomor ID dan Password karyawan PPIC Anda yang telah terdaftar di database (`adi_persons.dbo.karyawan`).
+2. Sistem backend memverifikasi kredensial dan departemen PPIC untuk memberikan akses penuh ke seluruh modul dashboard.
 
 ---
 

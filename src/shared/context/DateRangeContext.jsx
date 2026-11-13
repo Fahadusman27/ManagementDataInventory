@@ -61,15 +61,8 @@ const DateRangeContext = createContext(null);
  *   → Dipanggil oleh Page saat mount untuk mengisi opsi dropdown
  */
 export function DateRangeProvider({ children }) {
-  // Pengecekan role PPIC vs Admin:
-  // Role PPIC atau non-admin: fitur target filter ditutup (maintenance)
-  let isPPIC = false;
-  try {
-    const auth = useAuth();
-    isPPIC = !auth?.user || auth?.user?.role !== "admin";
-  } catch {
-    isPPIC = false;
-  }
+  // Seluruh user terautentikasi adalah personil PPIC (filter tanggal berlaku untuk seluruh data)
+  const isPPIC = true;
 
   // ── Baseline Date range state ──
   const [baseRange, setBaseRange] = useState(() => {
@@ -119,7 +112,7 @@ export function DateRangeProvider({ children }) {
           sessionStorage.setItem("dateRange", JSON.stringify(next));
         } catch { /* ignore */ }
       } else {
-        // Set override HANYA untuk target yang dipilih saat ini (khusus admin)
+        // Set override HANYA untuk target yang dipilih saat ini
         setTargetRanges((prev) => ({
           ...prev,
           [filterTarget]: next,

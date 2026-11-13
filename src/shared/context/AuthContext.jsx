@@ -46,7 +46,13 @@ export function AuthProvider({ children }) {
           return null;
         }
       }
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      if (parsed?.nomorID === "ADM-001" || parsed?.role === "admin") {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LAST_ACTIVITY_KEY);
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -209,33 +215,12 @@ export function AuthProvider({ children }) {
 
   /**
    * Fungsi Login
-   * 1. Jika kredensial cocok dengan akun admin lokal → login langsung tanpa menyentuh DB
-   * 2. Selain itu → kirim request ke endpoint Go backend /api/v1/auth/login
+   * Mengirim request ke endpoint Go backend /api/v1/auth/login
    */
   const login = async ({ nomorID, password }) => {
     setIsLoadingAuth(true);
     try {
-      // ── Akun Admin Lokal (hardcoded, tidak menyentuh DB) ──
-      const ADMIN_ID       = "ADM-001";
-      const ADMIN_PASSWORD = "Admin@2024!";
-
-      if (nomorID?.trim() === ADMIN_ID && password === ADMIN_PASSWORD) {
-        const adminUser = {
-          nomorID:    ADMIN_ID,
-          nama:       "Administrator",
-          role:       "admin",
-          departemen: "SYSTEM",
-        };
-        const now = Date.now();
-        try { localStorage.setItem(LAST_ACTIVITY_KEY, String(now)); } catch { /* ignore */ }
-        lastActivityRef.current = now;
-        lastSavedRef.current    = now;
-        setSessionExpiredMessage("");
-        setUser(adminUser);
-        return adminUser;
-      }
-
-      // ── Login normal melalui backend ──
+      // ── Login melalui backend ──
       const response = await fetch(apiUrl("/api/v1/auth/login"), {
         method: "POST",
         headers: {
