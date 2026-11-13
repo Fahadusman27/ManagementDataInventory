@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { apiUrl } from "../../config/api";
+import { apiUrl, TOKEN_STORAGE_KEY } from "../../config/api";
 
 const AuthContext = createContext(null);
 
@@ -24,6 +24,7 @@ export function AuthProvider({ children }) {
         const diff = Date.now() - parseInt(lastActive, 10);
         if (diff >= INACTIVITY_TIMEOUT_MS) {
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
           localStorage.removeItem(LAST_ACTIVITY_KEY);
           return "";
         }
@@ -49,6 +50,7 @@ export function AuthProvider({ children }) {
       const parsed = JSON.parse(saved);
       if (parsed?.nomorID === "ADM-001" || parsed?.role === "admin") {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
         localStorage.removeItem(LAST_ACTIVITY_KEY);
         return null;
       }
@@ -69,11 +71,15 @@ export function AuthProvider({ children }) {
     try {
       if (user) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+        if (user.token) {
+          localStorage.setItem(TOKEN_STORAGE_KEY, user.token);
+        }
         if (!localStorage.getItem(LAST_ACTIVITY_KEY)) {
           localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
         }
       } else {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
         localStorage.removeItem(LAST_ACTIVITY_KEY);
       }
     } catch (e) {
@@ -89,6 +95,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem(LAST_ACTIVITY_KEY);
     } catch {
       // ignore
@@ -199,6 +206,12 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener("storage", handleStorageChange);
 
+    // Handler untuk event otomatis logout saat respons API 401 Unauthorized
+    const handleUnauthorized = () => {
+      logout("Sesi otentikasi telah berakhir. Silakan login kembali.");
+    };
+    window.addEventListener("adiprima:unauthorized", handleUnauthorized);
+
     // Heartbeat interval check secara berkala
     const intervalId = setInterval(checkTimeout, CHECK_INTERVAL_MS);
 
@@ -209,6 +222,7 @@ export function AuthProvider({ children }) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("adiprima:unauthorized", handleUnauthorized);
       clearInterval(intervalId);
     };
   }, [user, updateActivity, logout]);
@@ -250,14 +264,21 @@ export function AuthProvider({ children }) {
         const now = Date.now();
         try {
           localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+          if (result.token) {
+            localStorage.setItem(TOKEN_STORAGE_KEY, result.token);
+          }
         } catch {
           // ignore
         }
         lastActivityRef.current = now;
         lastSavedRef.current = now;
         setSessionExpiredMessage("");
-        setUser(result.data);
-        return result.data;
+        const userObj = {
+          ...result.data,
+          token: result.token,
+        };
+        setUser(userObj);
+        return userObj;
       } else {
         throw new Error(result?.message || "Format respon login tidak valid.");
       }

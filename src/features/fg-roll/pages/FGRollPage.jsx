@@ -6,7 +6,7 @@ import { fmtChartDate, getDatesInRange, getGroupingSubtitle } from "../../../sha
 import { useDateRange } from "../../../shared/context/DateRangeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
-import { apiUrl } from "../../../config/api";
+import { apiUrl, authFetch } from "../../../config/api";
 
 // ── Helpers ────────────────────────────────────────────────
 const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
@@ -275,7 +275,7 @@ async function fetchFGRoll({ startDate, endDate, signal, force = false }) {
 
   if (force) {
     // Jika user klik tombol refresh manual, bersihkan cache backend juga
-    await fetch(apiUrl("/api/v1/cache/clear"), { method: "POST" }).catch(() => {});
+    await authFetch("/api/v1/cache/clear", { method: "POST" }).catch(() => {});
   }
 
   const params = new URLSearchParams({
@@ -284,7 +284,7 @@ async function fetchFGRoll({ startDate, endDate, signal, force = false }) {
   });
 
   try {
-    const res = await fetch(apiUrl(`/api/v1/fg-roll?${params}`), { signal });
+    const res = await authFetch(`/api/v1/fg-roll?${params}`, { signal });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       let errMsg = `HTTP ${res.status}`;

@@ -1,4 +1,4 @@
-import { apiUrl } from "../../../config/api";
+import { apiUrl, authFetch } from "../../../config/api";
 
 export function toIsoDate(v) {
   if (v == null || v === "") return "";
@@ -50,7 +50,7 @@ export async function fetchStockBarang({ startDate, endDate, tipe, signal, force
 
   if (force) {
     // Bersihkan cache backend jika user klik refresh manual
-    await fetch(apiUrl("/api/v1/cache/clear"), { method: "POST" }).catch(() => { });
+    await authFetch("/api/v1/cache/clear", { method: "POST" }).catch(() => { });
   }
 
   const params = new URLSearchParams({
@@ -59,7 +59,7 @@ export async function fetchStockBarang({ startDate, endDate, tipe, signal, force
     ...(force ? { refresh: "true" } : {}),
   });
 
-  const res = await fetch(apiUrl(`/api/v1/stock/${tipe}?${params}`), { signal });
+  const res = await authFetch(`/api/v1/stock/${tipe}?${params}`, { signal });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || err.error || `HTTP ${res.status}`);

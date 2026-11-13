@@ -46,8 +46,10 @@ func InitRouter(
 		w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /api/v1/\n"))
 	})
 
-	// 3. Endpoint kompatibilitas frontend: GET /api/stock/{type}
+	// 3. Endpoint kompatibilitas frontend: GET /api/stock/{type} (dilindungi autentikasi)
 	r.Route("/api", func(sub chi.Router) {
+		sub.Use(middleware.AuthMiddleware(cfg.JWTSecret))
+		sub.Use(middleware.RequireRole("PPIC"))
 		RegisterStockRoutes(sub, stockSvc, dashSvc)
 	})
 
@@ -58,23 +60,29 @@ func InitRouter(
 			w.Write([]byte(`{"message":"API v1 ready"}`))
 		})
 
-		// Register per-modul
+		// 4a. Rute Publik: Login / Otentikasi
 		RegisterAuthRoutes(api, authSvc)
-		RegisterStockRoutes(api, stockSvc, dashSvc)
-		RegisterFGRollRoutes(api, fgRollSvc, dashSvc)
-		RegisterFGSheeterRoutes(api, fgSheeterSvc, dashSvc)
 
-		// Cache Clear Handlers
-		clearCacheHandler := func(w http.ResponseWriter, r *http.Request) {
-			stockSvc.ClearCache()
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]string{
-				"status":  "success",
-				"message": "Seluruh cache memori backend berhasil dibersihkan",
-			})
-		}
-		api.Get("/cache/clear", clearCacheHandler)
-		api.Post("/cache/clear", clearCacheHandler)
+		// 4b. Rute Terproteksi: Membutuhkan Token JWT valid dan peran PPIC
+		api.Group(func(protected chi.Router) {
+			protected.Use(middleware.AuthMiddleware(cfg.JWTSecret))
+			protected.Use(middleware.RequireRole("PPIC"))
+
+			RegisterStockRoutes(protected, stockSvc, dashSvc)
+			RegisterFGRollRoutes(protected, fgRollSvc, dashSvc)
+			RegisterFGSheeterRoutes(protected, fgSheeterSvc, dashSvc)
+
+			// Cache Clear Handlers (dilindungi autentikasi)
+			clearCacheHandler := func(w http.ResponseWriter, r *http.Request) {
+				stockSvc.ClearCache()
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(map[string]string{
+					"status":  "success",
+					"message": "Seluruh cache memori backend berhasil dibersihkan",
+				})
+			}
+			protected.Post("/cache/clear", clearCacheHandler)
+		})
 	})
 
 	return r

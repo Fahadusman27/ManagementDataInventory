@@ -54,3 +54,57 @@ export const apiUrl = (path) => {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${API_BASE_URL}${cleanPath}`;
 };
+
+export const TOKEN_STORAGE_KEY = "adiprima_inventory_token";
+
+/**
+ * Mengambil token autentikasi JWT dari localStorage
+ * @returns {string}
+ */
+export const getAuthToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+
+/**
+ * Helper untuk menyisipkan header Authorization: Bearer <token>
+ * @param {Record<string, string>} customHeaders 
+ * @returns {Record<string, string>}
+ */
+export const getAuthHeaders = (customHeaders = {}) => {
+  const headers = { ...customHeaders };
+  const token = getAuthToken();
+  if (token && !headers["Authorization"] && !headers["authorization"]) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+};
+
+/**
+ * Wrapper fetch terotentikasi yang otomatis menyertakan header Authorization
+ * dan menangani respons 401 (Unauthorized) dengan event global.
+ * @param {string} pathOrUrl 
+ * @param {RequestInit} options 
+ * @returns {Promise<Response>}
+ */
+export const authFetch = async (pathOrUrl, options = {}) => {
+  const url =
+    pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")
+      ? pathOrUrl
+      : apiUrl(pathOrUrl);
+
+  const headers = getAuthHeaders(options.headers);
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("adiprima:unauthorized"));
+  }
+
+  return response;
+};
