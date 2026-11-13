@@ -6,8 +6,8 @@ const AuthContext = createContext(null);
 export const STORAGE_KEY = "adiprima_inventory_user";
 export const LAST_ACTIVITY_KEY = "adiprima_inventory_last_activity";
 
-// Durasi sesi tanpa aktivitas: 2 jam (2 * 60 * 60 * 1000 = 7.200.000 ms)
-export const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+// Durasi sesi tanpa aktivitas: 30 menit (30 * 60 * 1000 = 1.800.000 ms)
+export const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
 // Throttle penyimpanan timestamp ke localStorage (setiap 30 detik)
 const THROTTLE_INTERVAL_MS = 30 * 1000;
 // Interval pengecekan keaktifan sesi (setiap 15 detik)
@@ -15,6 +15,7 @@ const CHECK_INTERVAL_MS = 15 * 1000;
 
 export function AuthProvider({ children }) {
   // Pengecekan awal saat aplikasi pertama kali dimuat
+  // Bersihkan data sesi lama secara senyap (silent) tanpa memunculkan pesan error merah saat baru buka website
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -24,7 +25,7 @@ export function AuthProvider({ children }) {
         if (diff >= INACTIVITY_TIMEOUT_MS) {
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(LAST_ACTIVITY_KEY);
-          return "Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam. Silakan login kembali.";
+          return "";
         }
       }
     } catch {
@@ -116,7 +117,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * Listener aktivitas user & timer auto-logout 2 jam jika tidak ada aktivitas
+   * Listener aktivitas user & timer auto-logout 30 menit jika tidak ada aktivitas
    */
   useEffect(() => {
     if (!user) return;
@@ -146,7 +147,7 @@ export function AuthProvider({ children }) {
       }
 
       if (Date.now() - lastActive >= INACTIVITY_TIMEOUT_MS) {
-        logout("Sesi Anda telah berakhir karena tidak ada aktivitas selama 2 jam. Silakan login kembali.");
+        logout("Sesi Anda telah berakhir karena tidak ada aktivitas selama 30 menit. Silakan login kembali.");
       }
     };
 

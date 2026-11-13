@@ -183,7 +183,7 @@ export default function EndVsSafetyTable({
                     onClick={() => onSelectGroup?.(row.group)}
                     className={`border-t border-slate-100 dark:border-[#334155] cursor-pointer transition-colors ${
                       isSelected
-                        ? "bg-brand-blue/10 dark:bg-brand-blue-dark/20"
+                        ? "bg-brand-blue/15 dark:bg-brand-blue-dark/30 ring-1 ring-inset ring-brand-blue font-bold"
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >

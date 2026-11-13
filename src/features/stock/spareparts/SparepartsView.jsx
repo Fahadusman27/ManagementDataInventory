@@ -28,7 +28,7 @@ export default function SparepartsView({
     >
       {/* KIRI: Komposisi Aging Stock (Dipindah ke Sisi Kiri untuk Spareparts & Highlight Rupiah) */}
       <div className={`min-w-0 flex flex-col gap-1.5 w-full ${presentMode ? "min-h-0 h-full justify-between" : "self-start"}`}>
-        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(48%-3px)]" : "min-h-[200px] lg:min-h-[210px]"}`}>
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(48%-3px)]" : "h-[200px] lg:h-[212px]"}`}>
           <DistributionChart
             data={agingSummaryScoped
               .filter((s) => s.value > 0)
@@ -91,7 +91,7 @@ export default function SparepartsView({
             }
           />
         </div>
-        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(52%-3px)]" : "min-h-[240px] lg:min-h-[280px]"}`}>
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-[calc(52%-3px)]" : "h-[200px] lg:h-[218px]"}`}>
           <AgingByGroupPanel
             summary={agingSummaryScoped}
             byGroup={agingByGroup}
@@ -113,20 +113,22 @@ export default function SparepartsView({
 
       {/* KANAN: End Stock by Inventory Value by Group (Dipindah ke Sisi Kanan untuk Spareparts) */}
       <div className={`min-w-0 flex flex-col gap-1.5 w-full ${presentMode ? "min-h-0 h-full" : "self-start"}`}>
-        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "min-h-[280px] lg:min-h-[320px]"}`}>
+        <div className={`min-w-0 flex flex-col ${presentMode ? "min-h-0 h-full" : "h-[406px] lg:h-[436px]"}`}>
           <RankingChart
             data={endStockByGroupValue}
             title="End Stock by Inventory Value by Group"
             subtitle={
               drillGroup
                 ? `Filter: ${drillGroup} · klik lagi untuk reset`
-                : `Top group by nilai (${valLabel}) · klik bar untuk filter`
+                : `Semua grup by nilai (${valLabel}) · klik bar untuk filter`
             }
             valueLabel={valLabel}
             slotId="chart-movement"
-            height={presentMode ? 350 : 220}
-            labelWidth={100}
-            labelMaxLen={18}
+            height={presentMode ? 350 : 436}
+            scrollable={true}
+            maxBars={null}
+            labelWidth={120}
+            labelMaxLen={22}
             selectedLabel={drillGroup}
             onBarClick={(label) => {
               setDrillGroup((prev) => (prev === label ? null : label));

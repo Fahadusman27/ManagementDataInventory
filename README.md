@@ -121,7 +121,7 @@ Setiap fitur diisolasi dalam foldernya masing-masing:
 #### B. Layer Elemen Bersama (`src/shared/`)
 Tempat komponen dan konfigurasi yang dipakai lintas fitur:
 - **`shared/context/`**: State manajemen global aplikasi:
-  - `AuthContext.jsx`: Informasi sesi user login, token, auto-logout 2 jam inactivity, dan otorisasi role akun administrator.
+  - `AuthContext.jsx`: Informasi sesi user login, token, auto-logout 30 menit inactivity, dan otorisasi role akun administrator.
   - `DateRangeContext.jsx`: Sumber kebenaran tanggal aktif (`startDate`, `endDate`), preset waktu cepat, dan target filter.
   - `ChartTypeContext.jsx`: Registrasi slot grafik dan mekanisme ganti tipe Recharts secara live.
   - `PresentationContext.jsx`: Mode layar penuh (*fit-to-screen*) untuk proyektor ruang rapat.
@@ -538,7 +538,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 ### 5. Komponen & State Bersama (`src/shared/`)
 
 #### Context Global (`src/shared/context/`)
-- **`AuthContext.jsx`**: State sesi login pengguna, token, listener auto-logout 2 jam tidak ada aktivitas, sinkronisasi status login lintas tab, dan otorisasi role akun administrator.
+- **`AuthContext.jsx`**: State sesi login pengguna, token, listener auto-logout 30 menit tidak ada aktivitas, sinkronisasi status login lintas tab, dan otorisasi role akun administrator.
 - **`DateRangeContext.jsx`**: Sumber kebenaran tanggal aktif (`startDate`, `endDate`), preset waktu cepat, dan target filter (grafik tertentu vs seluruh halaman).
 - **`ChartTypeContext.jsx`**: Registrasi slot grafik dan mekanisme switch tipe Recharts (Bar, Line, Area, Donut, dsb.) langsung via menu kebab Topbar.
 - **`PresentationContext.jsx`**: State dan toggle mode presentasi layar penuh (*fit-to-screen*) untuk meeting proyektor.

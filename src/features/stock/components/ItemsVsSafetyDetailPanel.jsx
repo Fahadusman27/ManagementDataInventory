@@ -9,6 +9,7 @@ export default function ItemsVsSafetyDetailPanel({
   selectedItem,
   onSelectItem,
   title = "Items vs Safety (Detail)",
+  actions,
 }) {
   const keys = config?.keys || [];
   const labels = config?.labels || {};
@@ -18,6 +19,7 @@ export default function ItemsVsSafetyDetailPanel({
     <ChartCard
       title={filterHint ? `${title} · ${filterHint}` : title}
       subtitle={`${items.length} item (${qtyLabel}) · warna mengikuti pie chart`}
+      actions={actions}
     >
       <div className="flex flex-col min-h-0 h-full gap-1">
         <div className="flex flex-wrap gap-x-2 gap-y-0.5 flex-shrink-0">
@@ -31,7 +33,7 @@ export default function ItemsVsSafetyDetailPanel({
             </span>
           ))}
         </div>
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-1 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-1 pr-1">
           {items.length === 0 ? (
             <p className="text-[9px] text-slate-400 italic text-center py-3">Tidak ada data item</p>
           ) : (

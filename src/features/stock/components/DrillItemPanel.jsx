@@ -21,11 +21,12 @@ export default function DrillItemPanel({
     return items.reduce(
       (acc, r) => {
         acc.endQty += Number(r.endQty) || 0;
+        acc.safetyQty += Number(r.safetyQty) || 0;
         acc.endVal += Number(r.endVal) || 0;
         acc.gap += Number(r.gap) || 0;
         return acc;
       },
-      { endQty: 0, endVal: 0, gap: 0 }
+      { endQty: 0, safetyQty: 0, endVal: 0, gap: 0 }
     );
   }, [items]);
 
@@ -60,6 +61,7 @@ export default function DrillItemPanel({
               <th className="px-1.5 py-1 font-bold">Lokasi</th>
               {showExpired && <th className="px-1.5 py-1 font-bold">Expired</th>}
               <th className="px-1.5 py-1 font-bold text-right">End</th>
+              <th className="px-1.5 py-1 font-bold text-right">Safety</th>
               <th className="px-1.5 py-1 font-bold text-right">End Stock (Rp)</th>
               {!hideGapStatus && <th className="px-1.5 py-1 font-bold text-right">Gap</th>}
               {!hideGapStatus && <th className="px-1.5 py-1 font-bold text-center">Status</th>}
@@ -108,6 +110,9 @@ export default function DrillItemPanel({
                     <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
                       {Number(row.endQty).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
+                    <td className="px-1.5 py-1 text-right tabular-nums text-slate-600 dark:text-[#94A3B8]">
+                      {Number(row.safetyQty || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
                     <td className="px-1.5 py-1 text-right tabular-nums font-semibold">
                       {Number(row.endVal || 0).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
@@ -148,6 +153,9 @@ export default function DrillItemPanel({
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
                   {totals.endQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
+                  {totals.safetyQty.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="px-1.5 py-1 text-right tabular-nums text-slate-800 dark:text-[#F8FAFC]">
                   {totals.endVal.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

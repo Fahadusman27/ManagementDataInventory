@@ -905,7 +905,7 @@ export function DistributionChart({
           cy="50%"
           innerRadius={type === "pie" ? 0 : "38%"}
           outerRadius="72%"
-          paddingAngle={activePieData.length > 1 ? 2 : 0}
+          paddingAngle={0}
           dataKey="value"
           nameKey="name"
           labelLine={false}
@@ -1021,6 +1021,7 @@ export function RankingChart({
   labelMaxLen = null,
   actions = null,
   maxBars = 12,
+  scrollable = false,
 }) {
   const { theme } = useTheme();
   const type = "hbar";
@@ -1037,7 +1038,7 @@ export function RankingChart({
   };
 
   const sorted = useMemo(() => {
-    return [...(data || [])]
+    const list = [...(data || [])]
       .map((d) => {
         const value = Number(d.value) || 0;
         const capacity = Number(d.capacity) || 0;
@@ -1066,8 +1067,9 @@ export function RankingChart({
           capacityBar: capacity > 0 ? capacity : value,
         };
       })
-      .sort((a, b) => b.value - a.value)
-      .slice(0, maxBars); // max bar agar label tidak numpuk
+      .sort((a, b) => b.value - a.value);
+
+    return maxBars != null && maxBars > 0 ? list.slice(0, maxBars) : list;
   }, [data, showCapacity, maxBars]);
 
   const hasCapacity = showCapacity && sorted.some((d) => d.capacity != null && d.capacity > 0);
@@ -1193,7 +1195,7 @@ export function RankingChart({
             cy="50%"
             innerRadius={type === "pie" ? 0 : "42%"}
             outerRadius="64%"
-            paddingAngle={2}
+            paddingAngle={0}
             dataKey="value"
             nameKey="name"
             labelLine={false}
@@ -1282,6 +1284,10 @@ export function RankingChart({
     );
   };
 
+  const isScrollable = Boolean(scrollable);
+  const barCount = sorted.length;
+  const chartHeight = isScrollable ? Math.max(height, barCount * 28 + 24) : height;
+
   return (
     <ChartCard title={title} subtitle={subtitle} actions={actions || utilBadge}>
       {showWarning && (
@@ -1291,6 +1297,14 @@ export function RankingChart({
         <ChartEmptyState message={emptyMessage || "Tidak ada data untuk periode ini"} minHeight={height} />
       ) : type === "table" ? (
         renderChart()
+      ) : isScrollable ? (
+        <div className="w-full flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-1 outline-none [&_svg]:outline-none [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none">
+          <div style={{ height: chartHeight, minHeight: "100%", width: "100%" }}>
+            <ResponsiveContainer width="100%" height={chartHeight}>
+              {renderChart()}
+            </ResponsiveContainer>
+          </div>
+        </div>
       ) : (
         <div className="w-full h-full outline-none [&_svg]:outline-none [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none">
           <ResponsiveContainer width="100%" height={height}>{renderChart()}</ResponsiveContainer>

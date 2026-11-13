@@ -176,27 +176,25 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
     const Aging_Undefined = num(r.Aging_Undefined);
     const Aging_1_6MonthRp = num(r.Aging_1_6MonthRp);
     const Aging_7_12MonthRp = num(r.Aging_7_12MonthRp);
-    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? (tipe === "R" ? r.Aging_Over6MonthRp : 0));
+    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? r.Aging_Over1YearhRp ?? (tipe === "R" ? r.Aging_Over6MonthRp : 0));
     const Aging_UndefinedRp = num(r.Aging_UndefinedRp);
 
-    // Finishing Material (P) Aging Fields
-    const Aging_1_2Month = num(r.Aging_1_2Month);
-    const Aging_3_6Month = num(r.Aging_3_6Month);
-    const Aging_Over6Month = num(r.Aging_Over6Month);
-    const Aging_1_2MonthRp = num(r.Aging_1_2MonthRp);
-    const Aging_3_6MonthRp = num(r.Aging_3_6MonthRp);
-    const Aging_Over6MonthRp = num(r.Aging_Over6MonthRp);
+    // Finishing Material (P) & Fuel (R) Aging Fields
+    const Aging_7_9Month = num(r.Aging_7_9Month);
+    const Aging_10_12Month = num(r.Aging_10_12Month);
+    const Aging_7_9MonthRp = num(r.Aging_7_9MonthRp);
+    const Aging_10_12MonthRp = num(r.Aging_10_12MonthRp);
+
+    // General Material (A) Aging Fields
+    const Aging_1_9Month = num(r.Aging_1_9Month);
+    const Aging_1_9MonthRp = num(r.Aging_1_9MonthRp);
 
     // Spareparts (S) InBPBP & Aging Fields
     const InBPBP_Unit = num(r.InBPBP_Unit ?? r.InBPB_Unit);
     const Aging_1_3Month = num(r.Aging_1_3Month);
     const Aging_4_6Month = num(r.Aging_4_6Month);
-    const Aging_7_9Month = num(r.Aging_7_9Month);
-    const Aging_10_12Month = num(r.Aging_10_12Month);
     const Aging_1_3MonthRp = num(r.Aging_1_3MonthRp);
     const Aging_4_6MonthRp = num(r.Aging_4_6MonthRp);
-    const Aging_7_9MonthRp = num(r.Aging_7_9MonthRp);
-    const Aging_10_12MonthRp = num(r.Aging_10_12MonthRp);
 
     return {
       id: idx,
@@ -289,13 +287,15 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
       Aging_Over1YearRp,
       Aging_UndefinedRp,
 
-      // Finishing Material (P) Aging Fields
-      Aging_1_2Month,
-      Aging_3_6Month,
-      Aging_Over6Month,
-      Aging_1_2MonthRp,
-      Aging_3_6MonthRp,
-      Aging_Over6MonthRp,
+      // Finishing Material (P) & Fuel (R) Aging Fields
+      Aging_7_9Month,
+      Aging_10_12Month,
+      Aging_7_9MonthRp,
+      Aging_10_12MonthRp,
+
+      // General Material (A) Aging Fields
+      Aging_1_9Month,
+      Aging_1_9MonthRp,
 
       // Spareparts (S) InBPBP & Aging Fields
       InBPBP_Unit,
