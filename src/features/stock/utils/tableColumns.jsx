@@ -34,7 +34,7 @@ export function getStockTableColumns({
   const baseCols = [
     { key: "itemId", label: "Item ID", type: "code" },
     { key: "nama", label: "Nama Barang", type: "text" },
-    { key: "group", label: "Group PPIC", type: "badge" },
+    { key: "group", label: "Group", type: "badge" },
     {
       key: "beginQty",
       label: `Begin (${qtyLabel})`,

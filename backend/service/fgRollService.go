@@ -16,6 +16,7 @@ import (
 type FGRollService interface {
 	GetFGRoll(ctx context.Context, dariTanggal, sampaiTanggal time.Time, force bool) ([]model.InventoryFGRoll, bool, error)
 	FilterFGRoll(data []model.InventoryFGRoll, produkFilter, pmFilter, grammatureFilter []string) []model.InventoryFGRoll
+	BuildFGRollDashboard(ctx context.Context, data []model.InventoryFGRoll, start, end time.Time) map[string]interface{}
 	GetFGRollSummary(data []model.InventoryFGRoll, start, end time.Time) map[string]interface{}
 	GetFGRollCharts(data []model.InventoryFGRoll, start, end time.Time) map[string]interface{}
 	GetFGRollTable(data []model.InventoryFGRoll, start, end time.Time, search, sortBy, sortDir string, pageNum, limitNum int) map[string]interface{}
@@ -358,4 +359,69 @@ func (s *fgRollService) GetWarehouseCapacity(ctx context.Context, tipe string) f
 		s.cache.Set(cacheKey, capVal, 10*time.Minute)
 	}
 	return capVal
+}
+
+// BuildFGRollDashboard menghitung utilisasi gudang dan menyusun payload dashboard FG Roll.
+func (s *fgRollService) BuildFGRollDashboard(ctx context.Context, data []model.InventoryFGRoll, start, end time.Time) map[string]interface{} {
+	capTon := s.GetWarehouseCapacity(ctx, "FG Roll")
+	if capTon <= 0 {
+		capTon = 5000.0
+	}
+	const fgRollCapacityRpJt = 25000.0
+
+	endDateStr := end.Format("2006-01-02")
+	hasEndDate := false
+	for _, row := range data {
+		if row.Tanggal.Valid && row.Tanggal.Time.Format("2006-01-02") == endDateStr {
+			hasEndDate = true
+			break
+		}
+	}
+
+	targetDateStr := endDateStr
+	if !hasEndDate && len(data) > 0 {
+		latest := ""
+		for _, row := range data {
+			if row.Tanggal.Valid {
+				if tStr := row.Tanggal.Time.Format("2006-01-02"); tStr > latest {
+					latest = tStr
+				}
+			}
+		}
+		if latest != "" {
+			targetDateStr = latest
+		}
+	}
+
+	var totalEndKg, totalEndRp float64
+	for _, row := range data {
+		if row.Tanggal.Valid && row.Tanggal.Time.Format("2006-01-02") == targetDateStr {
+			totalEndKg += row.EndStock.Float64
+			totalEndRp += row.EndStockRp.Float64
+		}
+	}
+	totalEndTon := totalEndKg / 1000.0
+	totalEndRpJt := totalEndRp / 1_000_000.0
+	utilPct := 0.0
+	if capTon > 0 {
+		utilPct = (totalEndTon / capTon) * 100.0
+	}
+
+	return map[string]interface{}{
+		"status":    "success",
+		"total":     len(data),
+		"startDate": start.Format("2006-01-02"),
+		"endDate":   end.Format("2006-01-02"),
+		"warehouseUtil": map[string]interface{}{
+			"tipe":             "FG Roll",
+			"targetDate":       targetDateStr,
+			"maxCapacityTon":   capTon,
+			"maxCapacityRpJt":  fgRollCapacityRpJt,
+			"totalEndStockTon": totalEndTon,
+			"totalEndStockRp":  totalEndRpJt,
+			"utilizationPct":   utilPct,
+			"status":           classifyWarehouseStatus(utilPct),
+		},
+		"data": data,
+	}
 }

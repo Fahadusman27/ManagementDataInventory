@@ -3,7 +3,7 @@ import { PageWrapper, ChartGrid } from "../../../shared/components/PageLayout";
 import { MovementChart, TrendChart, DistributionChart, RankingChart } from "../../../shared/components/SwitchableChart";
 import DataTable from "../../../shared/components/charts/DataTable";
 import { fmtChartDate, getDatesInRange, getGroupingSubtitle } from "../../../shared/components/charts/chartUtils";
-import { useDateRange } from "../../../shared/context/DateRangeContext";
+import { useDateRange, useScopedRangesData } from "../../../shared/context/DateRangeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
 import { apiUrl, authFetch } from "../../../config/api";
@@ -378,11 +378,8 @@ function MultiSelect({ label, options, selected, onChange }) {
 // ── Page ───────────────────────────────────────────────────
 export default function FGRollPage() {
   const { theme } = useTheme();
-  const { startDate, endDate, filterTarget, registerPageFilters, chartGroupBy } = useDateRange();
-
-  const [rawData, setRawData] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const { registerPageFilters, chartGroupBy, getDateRangeFor } = useDateRange();
+  const { rangeCache, loading, error, reload, baseRange } = useScopedRangesData(fetchFGRoll);
 
   // Filters
   const [filterProduk, setFilterProduk] = useState([]);
@@ -397,11 +394,16 @@ export default function FGRollPage() {
   const [compositionUnit, setCompositionUnit] = useState("ton");
 
   // Warehouse capacity dari tabel t_WRHCapacity (where Tipe = 'FG Roll')
-  const [wrhCapacity, setWrhCapacity] = useState(5000);
+  const baseRangeKey = `${baseRange.startDate}_${baseRange.endDate}`;
+  const wrhCapacity = useMemo(() => {
+    const cap = rangeCache[baseRangeKey]?.warehouseUtil?.maxCapacityTon;
+    return typeof cap === "number" && cap > 0 ? cap : 5000;
+  }, [rangeCache, baseRangeKey]);
 
   // Register filter targets for TargetFilterDropdown
   useEffect(() => {
     registerPageFilters?.([
+      { id: "kpi-summary", label: "Kartu Ringkasan (KPI)", type: "chart" },
       { id: "chart-movement", label: "Daily Movement", type: "chart" },
       { id: "chart-pie", label: "Komposisi End Stock", type: "chart" },
       { id: "chart-trend", label: "Daily Inventory Trend", type: "chart" },
@@ -411,176 +413,149 @@ export default function FGRollPage() {
     ]);
   }, [registerPageFilters]);
 
-  // Fetch
-  const loadData = useCallback((force = false) => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+  // ── Normalisasi per rentang tanggal ──────────────────────
+  const normalizedByRange = useMemo(() => {
+    const out = {};
+    Object.entries(rangeCache).forEach(([key, res]) => {
+      const rawRows = Array.isArray(res) ? res : res?.data || [];
+      out[key] = rawRows.map((r, idx) => {
+        const beginKg = num(r.BeginStock ?? r.Begin_Stock ?? r.begin_stock ?? r.begin_kg);
 
-    fetchFGRoll({ startDate, endDate, signal: controller.signal, force })
-      .then((res) => {
-        const rows = Array.isArray(res) ? res : res.data || [];
-        setRawData(rows);
-        if (res?.warehouseUtil && typeof res.warehouseUtil.maxCapacityTon === "number" && res.warehouseUtil.maxCapacityTon > 0) {
-          setWrhCapacity(res.warehouseUtil.maxCapacityTon);
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (err.name !== "AbortError") {
-          setError(err.message ?? "Gagal mengambil data FG Roll");
-          setLoading(false);
-        }
+        const inPRD = num(r.In_PRD ?? r.InPRD ?? r.in_prd);
+        const inUDG = num(r.In_UDG ?? r.InUDG ?? r.in_udg);
+        const inPOT = num(r.In_POT ?? r.InPOT ?? r.in_pot);
+        const inRET = num(r.In_RET ?? r.InRET ?? r.in_ret);
+
+        const outSALE = num(r.Out_SALE ?? r.OutSALE ?? r.out_sale);
+        const outUDG = num(r.Out_UDG ?? r.OutUDG ?? r.out_udg);
+        const outPOT = num(r.Out_POT ?? r.OutPOT ?? r.out_pot);
+        const outBON = num(r.Out_BON ?? r.OutBON ?? r.out_bon);
+
+        const endKg = num(r.EndStock ?? r.End_Stock ?? r.end_stock ?? r.end_kg);
+
+        // Rupiah
+        const beginRp = num(r.BeginStockRp ?? r.begin_stock_rp ?? r.begin_rp ?? r.Begin_RP);
+        const inPRDRp = num(r.In_PRDRp ?? r.InPRDRp);
+        const inUDGRp = num(r.In_UDGRp ?? r.InUDGRp);
+        const inPOTRp = num(r.In_POTRp ?? r.InPOTRp);
+        const inRETRp = num(r.In_RETRp ?? r.InRETRp);
+        const inRp = inPRDRp + inUDGRp + inPOTRp + inRETRp;
+
+        const outSALERp = num(r.Out_SALERp ?? r.OutSALERp);
+        const outUDGRp = num(r.Out_UDGRp ?? r.OutUDGRp);
+        const outPOTRp = num(r.Out_POTRp ?? r.OutPOTRp);
+        const outBONRp = num(r.Out_BONRp ?? r.OutBONRp);
+        const outRp = outSALERp + outUDGRp + outPOTRp + outBONRp;
+
+        const endRp = num(r.EndStockRp ?? r.end_stock_rp ?? r.end_rp ?? r.End_RP ?? r.Nilai ?? r.nilai);
+
+        const stockInKg = inPRD + inUDG + inPOT + inRET;
+        const stockOutKg = outSALE + outUDG + outPOT + outBON;
+
+        return {
+          id: idx,
+          tanggal: toIsoDate(r.Tanggal),
+          noRoll: val(r.NoRoll) ?? "–",
+          noLHP: val(r.NoLHP) ?? "–",
+          tglLHP: toIsoDate(r.TglLHP),
+          kodeKertas: val(r.KodeKertas) ?? "–",
+          market: val(r.Market) ?? "–",
+          jenis: val(r.Jenis) ?? "–",
+          tipe: val(r.Tipe) ?? "–",
+          kategori: val(r.Kategori) ?? "–",
+          pm: val(r.PM) ?? "–",
+          namaProdukPPIC: val(r.NamaProdukPPIC) ?? "Unknown",
+          brightness: num(r.Brightness),
+          grammature: num(r.Grammature),
+          lebar: num(r.Lebar),
+          satLebar: val(r.SatLebar) ?? "–",
+          lokasiRoll: val(r.LokasiRoll) ?? "–",
+          diaCore: num(r.DiaCore),
+          satDiaCore: val(r.SatDiaCore) ?? "–",
+          kodeStock: num(r.KodeStock),
+          kodeKhusus: val(r.KodeKhusus) ?? "–",
+          kodeProblem: val(r.KodeProblem) ?? "–",
+          problem: val(r.Problem) ?? "–",
+          detailProblem: val(r.DetailProblem) ?? "–",
+          description: val(r.Description) ?? "–",
+          disclaimer: val(r.Disclaimer) ?? "–",
+          disposisi: val(r.Disposisi) ?? "–",
+          sheeter: num(r.Sheeter),
+          usiaStock: val(r.UsiaStock) ?? "–",
+          kategoriSale: val(r.KategoriSale) ?? "–",
+
+          beginKg,
+          endKg,
+          inPRD,
+          inUDG,
+          inPOT,
+          inRET,
+          outSALE,
+          outUDG,
+          outPOT,
+          outBON,
+          stockInKg,
+          stockOutKg,
+
+          beginRp,
+          inRp,
+          outRp,
+          endRp,
+        };
       });
-
-    return () => controller.abort();
-  }, [startDate, endDate]);
-
-  useEffect(() => {
-    const cleanup = loadData(false);
-    return cleanup;
-  }, [loadData]);
-
-  // ── Normalisasi ──────────────────────────────────────────
-  const normalized = useMemo(() => {
-    return rawData.map((r, idx) => {
-      const beginKg = num(r.BeginStock ?? r.Begin_Stock ?? r.begin_stock ?? r.begin_kg);
-
-      const inPRD = num(r.In_PRD ?? r.InPRD ?? r.in_prd);
-      const inUDG = num(r.In_UDG ?? r.InUDG ?? r.in_udg);
-      const inPOT = num(r.In_POT ?? r.InPOT ?? r.in_pot);
-      const inRET = num(r.In_RET ?? r.InRET ?? r.in_ret);
-
-      const outSALE = num(r.Out_SALE ?? r.OutSALE ?? r.out_sale);
-      const outUDG = num(r.Out_UDG ?? r.OutUDG ?? r.out_udg);
-      const outPOT = num(r.Out_POT ?? r.OutPOT ?? r.out_pot);
-      const outBON = num(r.Out_BON ?? r.OutBON ?? r.out_bon);
-
-      const endKg = num(r.EndStock ?? r.End_Stock ?? r.end_stock ?? r.end_kg);
-
-      // Rupiah
-      const beginRp = num(r.BeginStockRp ?? r.begin_stock_rp ?? r.begin_rp ?? r.Begin_RP);
-      const inPRDRp = num(r.In_PRDRp ?? r.InPRDRp);
-      const inUDGRp = num(r.In_UDGRp ?? r.InUDGRp);
-      const inPOTRp = num(r.In_POTRp ?? r.InPOTRp);
-      const inRETRp = num(r.In_RETRp ?? r.InRETRp);
-      const inRp = inPRDRp + inUDGRp + inPOTRp + inRETRp;
-
-      const outSALERp = num(r.Out_SALERp ?? r.OutSALERp);
-      const outUDGRp = num(r.Out_UDGRp ?? r.OutUDGRp);
-      const outPOTRp = num(r.Out_POTRp ?? r.OutPOTRp);
-      const outBONRp = num(r.Out_BONRp ?? r.OutBONRp);
-      const outRp = outSALERp + outUDGRp + outPOTRp + outBONRp;
-
-      const endRp = num(r.EndStockRp ?? r.end_stock_rp ?? r.end_rp ?? r.End_RP ?? r.Nilai ?? r.nilai);
-
-      const stockInKg = inPRD + inUDG + inPOT + inRET;
-      const stockOutKg = outSALE + outUDG + outPOT + outBON;
-
-      return {
-        id: idx,
-        tanggal: toIsoDate(r.Tanggal),
-        noRoll: val(r.NoRoll) ?? "–",
-        noLHP: val(r.NoLHP) ?? "–",
-        tglLHP: toIsoDate(r.TglLHP),
-        kodeKertas: val(r.KodeKertas) ?? "–",
-        market: val(r.Market) ?? "–",
-        jenis: val(r.Jenis) ?? "–",
-        tipe: val(r.Tipe) ?? "–",
-        kategori: val(r.Kategori) ?? "–",
-        pm: val(r.PM) ?? "–",
-        namaProdukPPIC: val(r.NamaProdukPPIC) ?? "Unknown",
-        brightness: num(r.Brightness),
-        grammature: num(r.Grammature),
-        lebar: num(r.Lebar),
-        satLebar: val(r.SatLebar) ?? "–",
-        lokasiRoll: val(r.LokasiRoll) ?? "–",
-        diaCore: num(r.DiaCore),
-        satDiaCore: val(r.SatDiaCore) ?? "–",
-        kodeStock: num(r.KodeStock),
-        kodeKhusus: val(r.KodeKhusus) ?? "–",
-        kodeProblem: val(r.KodeProblem) ?? "–",
-        problem: val(r.Problem) ?? "–",
-        detailProblem: val(r.DetailProblem) ?? "–",
-        description: val(r.Description) ?? "–",
-        disclaimer: num(r.Disclaimer),
-        disposisi: num(r.Disposisi),
-        sheeter: num(r.Sheeter),
-        usiaStock: val(r.UsiaStock) ?? "–",
-        kategoriSale: val(r.KategoriSale) ?? "–",
-
-        beginKg,
-        endKg,
-        inPRD,
-        inUDG,
-        inPOT,
-        inRET,
-        outSALE,
-        outUDG,
-        outPOT,
-        outBON,
-        stockInKg,
-        stockOutKg,
-
-        beginRp,
-        inRp,
-        outRp,
-        endRp,
-      };
     });
-  }, [rawData]);
+    return out;
+  }, [rangeCache]);
+
+  const baseNormalized = useMemo(
+    () => normalizedByRange[baseRangeKey] || [],
+    [normalizedByRange, baseRangeKey]
+  );
 
   // ── Options ──────────────────────────────────────────────
   const produkOptions = useMemo(() => {
-    return [...new Set(normalized.map((r) => r.namaProdukPPIC).filter((v) => v && v !== "–" && v !== "Unknown"))].sort();
-  }, [normalized]);
+    return [...new Set(baseNormalized.map((r) => r.namaProdukPPIC).filter((v) => v && v !== "–" && v !== "Unknown"))].sort();
+  }, [baseNormalized]);
 
   const pmOptions = useMemo(() => {
-    return [...new Set(normalized.map((r) => r.pm).filter((v) => v && v !== "–"))].sort();
-  }, [normalized]);
+    return [...new Set(baseNormalized.map((r) => r.pm).filter((v) => v && v !== "–"))].sort();
+  }, [baseNormalized]);
 
   const grammatureOptions = useMemo(() => {
-    return [...new Set(normalized.map((r) => r.grammature).filter((v) => v > 0))]
+    return [...new Set(baseNormalized.map((r) => r.grammature).filter((v) => v > 0))]
       .sort((a, b) => a - b)
       .map(String);
-  }, [normalized]);
+  }, [baseNormalized]);
 
-  // ── Date Filtering & Target Resolution ───────────────────
-  const isDateActive = useCallback(
-    (componentId) => filterTarget === "all" || filterTarget === componentId,
-    [filterTarget]
-  );
-
-  const applyDateFilter = useCallback(
-    (list) => {
-      return list.filter((r) => {
-        if (!r.tanggal) return true;
-        if (startDate && r.tanggal < startDate) return false;
-        if (endDate && r.tanggal > endDate) return false;
+  // ── Date Filtering & Target Resolution (Isolasi penuh per kartu) ──
+  const filteredByRange = useMemo(() => {
+    const out = {};
+    Object.entries(normalizedByRange).forEach(([key, rows]) => {
+      const [sDate, eDate] = key.split("_");
+      out[key] = rows.filter((r) => {
+        if (filterProduk.length > 0 && !filterProduk.includes(r.namaProdukPPIC)) return false;
+        if (filterPM.length > 0 && !filterPM.includes(r.pm)) return false;
+        if (filterGrammature.length > 0 && !filterGrammature.includes(String(r.grammature))) return false;
+        if (r.tanggal) {
+          if (sDate && r.tanggal < sDate) return false;
+          if (eDate && r.tanggal > eDate) return false;
+        }
         return true;
       });
-    },
-    [startDate, endDate]
-  );
-
-  // Filtered by dropdowns
-  const filteredAll = useMemo(() => {
-    return normalized.filter((r) => {
-      if (filterProduk.length > 0 && !filterProduk.includes(r.namaProdukPPIC)) return false;
-      if (filterPM.length > 0 && !filterPM.includes(r.pm)) return false;
-      if (filterGrammature.length > 0 && !filterGrammature.includes(String(r.grammature))) return false;
-      return true;
     });
-  }, [normalized, filterProduk, filterPM, filterGrammature]);
+    return out;
+  }, [normalizedByRange, filterProduk, filterPM, filterGrammature]);
 
-  // Filtered by dropdowns AND date range
-  const filteredByDate = useMemo(() => {
-    return applyDateFilter(filteredAll);
-  }, [filteredAll, applyDateFilter]);
-
-  const getDataFor = useCallback(
-    (componentId) => (isDateActive(componentId) ? filteredByDate : filteredAll),
-    [isDateActive, filteredByDate, filteredAll]
+  const getScope = useCallback(
+    (componentId) => {
+      const range = getDateRangeFor(componentId);
+      const key = `${range.startDate}_${range.endDate}`;
+      return {
+        range,
+        data: filteredByRange[key] ?? filteredByRange[baseRangeKey] ?? [],
+      };
+    },
+    [getDateRangeFor, filteredByRange, baseRangeKey]
   );
 
   // ── Unit helpers ─────────────────────────────────────────
@@ -625,7 +600,8 @@ export default function FGRollPage() {
 
   // ── Summary + Balance + Aging > 1 Thn + Roll count ─────────
   const summary = useMemo(() => {
-    if (filteredByDate.length === 0) {
+    const { data: kpiData, range } = getScope("kpi-summary");
+    if (kpiData.length === 0) {
       return {
         beginQty: 0,
         endQty: 0,
@@ -646,9 +622,9 @@ export default function FGRollPage() {
       };
     }
 
-    const dates = filteredByDate.map((r) => r.tanggal).filter(Boolean).sort();
-    const minDate = startDate && dates.includes(startDate) ? startDate : dates.at(0);  // hari awal dalam range
-    const maxDate = endDate && dates.includes(endDate) ? endDate : dates.at(-1);       // hari akhir dalam range
+    const dates = kpiData.map((r) => r.tanggal).filter(Boolean).sort();
+    const minDate = range.startDate && dates.includes(range.startDate) ? range.startDate : dates.at(0);  // hari awal dalam range
+    const maxDate = range.endDate && dates.includes(range.endDate) ? range.endDate : dates.at(-1);       // hari akhir dalam range
 
     let begin = 0;
     let end = 0;
@@ -667,7 +643,7 @@ export default function FGRollPage() {
     const outRollSet = new Set();
     const agedRollSet = new Set();
 
-    filteredByDate.forEach((r) => {
+    kpiData.forEach((r) => {
       const rollId = r.noRoll && r.noRoll !== "–" ? r.noRoll : null;
 
       // Begin stock: ambil dari tanggal PERTAMA (terkecil) dalam range
@@ -719,7 +695,7 @@ export default function FGRollPage() {
       outRoll: outRollSet.size,
       agedRoll: agedRollSet.size,
     };
-  }, [filteredByDate, getQty]);
+  }, [getScope, getQty]);
 
   // ── Warehouse Utilization ─────────────────────────────────
   const warehouseUtil = useMemo(() => {
@@ -750,10 +726,10 @@ export default function FGRollPage() {
   // ── Chart data ───────────────────────────────────────────
   // Komposisi End Stock by Location (horizontal bar)
   const locationData = useMemo(() => {
-    const data = getDataFor("chart-location");
+    const { data, range } = getScope("chart-location");
     const targetDate =
-      endDate && data.some((r) => r.tanggal === endDate)
-        ? endDate
+      range.endDate && data.some((r) => r.tanggal === range.endDate)
+        ? range.endDate
         : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
 
     const map = {};
@@ -767,17 +743,17 @@ export default function FGRollPage() {
       .map(([label, value]) => ({ label, value: Number(value.toFixed(2)) }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [getDataFor, getCompositionVal, endDate]);
+  }, [getScope, getCompositionVal]);
 
   // Komposisi Stock Aging (3–6 bln, 6–9 bln, 9–12 bln, > 1 Thn)
   const agingPieData = useMemo(() => {
-    const data = getDataFor("chart-aging");
+    const { data, range } = getScope("chart-aging");
     const targetDate =
-      endDate && data.some((r) => r.tanggal === endDate)
-        ? endDate
+      range.endDate && data.some((r) => r.tanggal === range.endDate)
+        ? range.endDate
         : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
 
-    const refIso = targetDate || endDate || null;
+    const refIso = targetDate || range.endDate || null;
     const map = {};
     data.forEach((r) => {
       if (targetDate && r.tanggal !== targetDate) return;
@@ -794,14 +770,16 @@ export default function FGRollPage() {
         color: AGING_BUCKET_COLORS[name],
       }))
       .filter((d) => d.value > 0);
-  }, [getDataFor, getCompositionVal, endDate]);
+  }, [getScope, getCompositionVal]);
+
+  const movementRange = getScope("chart-movement").range;
+  const trendRange = getScope("chart-trend").range;
+  const tableScope = useMemo(() => getScope("table-detail"), [getScope]);
 
   const dailyTrend = useMemo(() => {
-    const data = getDataFor("chart-trend");
-    const activeStart = isDateActive("chart-trend") ? startDate : null;
-    const activeEnd = isDateActive("chart-trend") ? endDate : null;
+    const { data, range } = getScope("chart-trend");
 
-    let dateList = getDatesInRange(activeStart || startDate, activeEnd || endDate);
+    let dateList = getDatesInRange(range.startDate, range.endDate);
     if (dateList.length === 0 && data.length > 0) {
       const allDates = data.map((r) => r.tanggal).filter(Boolean).sort();
       if (allDates.length > 0) {
@@ -842,14 +820,12 @@ export default function FGRollPage() {
         changeQty: row.changeQty,
       };
     });
-  }, [getDataFor, isDateActive, startDate, endDate, getQty]);
+  }, [getScope, getQty]);
 
   const dailyMovement = useMemo(() => {
-    const data = getDataFor("chart-movement");
-    const activeStart = isDateActive("chart-movement") ? startDate : null;
-    const activeEnd = isDateActive("chart-movement") ? endDate : null;
+    const { data, range } = getScope("chart-movement");
 
-    let dateList = getDatesInRange(activeStart || startDate, activeEnd || endDate);
+    let dateList = getDatesInRange(range.startDate, range.endDate);
     if (dateList.length === 0 && data.length > 0) {
       const allDates = data.map((r) => r.tanggal).filter(Boolean).sort();
       if (allDates.length > 0) {
@@ -893,7 +869,7 @@ export default function FGRollPage() {
     });
 
     return dateList.map((d) => map[d]);
-  }, [getDataFor, isDateActive, startDate, endDate, getQty, qtyUnit]);
+  }, [getScope, getQty, qtyUnit]);
 
   // ── Avg In PRD & Out SALE (score di header chart Movement) ──
   const movementAvgScores = useMemo(() => {
@@ -930,9 +906,9 @@ export default function FGRollPage() {
       <div className="flex items-center gap-1.5 flex-wrap">
         <div
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-[9px] sm:text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-          title="Rata-rata In PRD per hari aktif dalam periode"
+          title="Rata-rata Masuk Produksi per hari aktif dalam periode"
         >
-          <span className="text-sky-500 dark:text-sky-400 font-bold uppercase tracking-wide">In PRD</span>
+          <span className="text-sky-500 dark:text-sky-400 font-bold uppercase tracking-wide">Masuk PRD</span>
           <span className="tabular-nums text-sky-800 dark:text-sky-200">
             {fmt(movementAvgScores.avgInPRD)}
           </span>
@@ -940,9 +916,9 @@ export default function FGRollPage() {
         </div>
         <div
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-[9px] sm:text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
-          title="Rata-rata Out SALE per hari aktif dalam periode"
+          title="Rata-rata Keluar Penjualan per hari aktif dalam periode"
         >
-          <span className="text-emerald-500 dark:text-emerald-400 font-bold uppercase tracking-wide">Out SALE</span>
+          <span className="text-emerald-500 dark:text-emerald-400 font-bold uppercase tracking-wide">Keluar Jual</span>
           <span className="tabular-nums text-emerald-800 dark:text-emerald-200">
             {fmt(movementAvgScores.avgOutSALE)}
           </span>
@@ -953,10 +929,10 @@ export default function FGRollPage() {
   }, [movementAvgScores, qtyUnit, qtyLabel]);
 
   const pieData = useMemo(() => {
-    const data = getDataFor("chart-pie");
+    const { data, range } = getScope("chart-pie");
     const targetDate =
-      endDate && data.some((r) => r.tanggal === endDate)
-        ? endDate
+      range.endDate && data.some((r) => r.tanggal === range.endDate)
+        ? range.endDate
         : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
 
     const map = {};
@@ -970,14 +946,14 @@ export default function FGRollPage() {
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
-  }, [getDataFor, getCompositionVal, endDate]);
+  }, [getScope, getCompositionVal]);
 
   // End Stock by Quality — 2 kategori (Prime Grade / Reject)
   const qualityEndStock = useMemo(() => {
-    const data = getDataFor("chart-pie");
+    const { data, range } = getScope("chart-pie");
     const targetDate =
-      endDate && data.some((r) => r.tanggal === endDate)
-        ? endDate
+      range.endDate && data.some((r) => r.tanggal === range.endDate)
+        ? range.endDate
         : data.map((r) => r.tanggal).filter(Boolean).sort().at(-1);
 
     const buckets = {
@@ -999,11 +975,9 @@ export default function FGRollPage() {
     }));
     const total = Number(list.reduce((s, r) => s + r.value, 0).toFixed(2));
     return { list, total };
-  }, [getDataFor, qtyUnit, endDate]);
+  }, [getScope, qtyUnit]);
 
-  const tableData = useMemo(() => {
-    return getDataFor("table-detail");
-  }, [getDataFor]);
+  const tableData = tableScope.data;
 
   // Mobile Filter Drawer/Collapse State
   const [showMobileFilter, setShowMobileFilter] = useState(false);
@@ -1012,8 +986,9 @@ export default function FGRollPage() {
     (filterPM.length > 0 ? 1 : 0) +
     (filterGrammature.length > 0 ? 1 : 0);
 
-  const dateRangeSubtitle = `${fmtDisplay(startDate)} – ${fmtDisplay(endDate)}`;
-  const groupSubtitle = getGroupingSubtitle(chartGroupBy, startDate, endDate);
+  const dateRangeSubtitle = `${fmtDisplay(tableScope.range.startDate)} – ${fmtDisplay(tableScope.range.endDate)}`;
+  const movementGroupSubtitle = getGroupingSubtitle(chartGroupBy, movementRange.startDate, movementRange.endDate);
+  const trendGroupSubtitle = getGroupingSubtitle(chartGroupBy, trendRange.startDate, trendRange.endDate);
 
   const trendColors = theme === "dark" ? ["#38BDF8", "#4ADE80"] : ["#119BDE", "#11984B"];
 
@@ -1062,13 +1037,13 @@ export default function FGRollPage() {
                 onChange={setFilterProduk}
               />
               <MultiSelect
-                label="PM"
+                label="Unit Mesin"
                 options={pmOptions}
                 selected={filterPM}
                 onChange={setFilterPM}
               />
               <MultiSelect
-                label="Grammature"
+                label="Spesifikasi"
                 options={grammatureOptions}
                 selected={filterGrammature}
                 onChange={setFilterGrammature}
@@ -1095,7 +1070,7 @@ export default function FGRollPage() {
           {/* Right Controls: Refresh + Qty Unit + Val Unit + Row Count */}
           <div className="flex items-center gap-1.5 ml-auto flex-wrap">
             <button
-              onClick={() => loadData(true)}
+              onClick={() => reload(true)}
               disabled={loading}
               title="Segarkan data dari database"
               aria-label="Refresh Data"
@@ -1199,13 +1174,13 @@ export default function FGRollPage() {
                 onChange={setFilterProduk}
               />
               <MultiSelect
-                label="PM"
+                label="Unit Mesin"
                 options={pmOptions}
                 selected={filterPM}
                 onChange={setFilterPM}
               />
               <MultiSelect
-                label="Grammature"
+                label="Spesifikasi"
                 options={grammatureOptions}
                 selected={filterGrammature}
                 onChange={setFilterGrammature}
@@ -1324,23 +1299,23 @@ export default function FGRollPage() {
             dataKeys={["inQty", "outQty"]}
             colors={[theme === "dark" ? "#38BDF8" : "#119BDE", theme === "dark" ? "#F87171" : "#EF4444"]}
             title={`Daily Inventory Movement (${qtyLabel})`}
-            subtitle={`In vs Out · ${groupSubtitle}`}
+            subtitle={`In vs Out · ${movementGroupSubtitle}`}
             slotId="chart-movement"
             groupBy={chartGroupBy}
-            startDate={startDate}
+            startDate={movementRange.startDate}
             actions={movementScoreActions}
             series={{
               in: [
-                { key: "inPRD", name: "In PRD", color: theme === "dark" ? "#38BDF8" : "#119BDE" },
-                { key: "inUDG", name: "In UDG", color: theme === "dark" ? "#60A5FA" : "#3B82F6" },
-                { key: "inPOT", name: "In POT", color: theme === "dark" ? "#FBBF24" : "#F59E0B" },
-                { key: "inRET", name: "In RET", color: theme === "dark" ? "#F87171" : "#EF4444" },
+                { key: "inPRD", name: "Masuk Produksi", color: theme === "dark" ? "#38BDF8" : "#119BDE" },
+                { key: "inUDG", name: "Masuk Gudang", color: theme === "dark" ? "#60A5FA" : "#3B82F6" },
+                { key: "inPOT", name: "Masuk Proses", color: theme === "dark" ? "#FBBF24" : "#F59E0B" },
+                { key: "inRET", name: "Retur Masuk", color: theme === "dark" ? "#F87171" : "#EF4444" },
               ],
               out: [
-                { key: "outSALE", name: "Out SALE", color: theme === "dark" ? "#34D399" : "#059669" },
-                { key: "outUDG", name: "Out UDG", color: theme === "dark" ? "#2DD4BF" : "#0D9488" },
-                { key: "outPOT", name: "Out POT", color: theme === "dark" ? "#818CF8" : "#6366F1" },
-                { key: "outBON", name: "Out BON", color: theme === "dark" ? "#A78BFA" : "#8B5CF6" },
+                { key: "outSALE", name: "Keluar Penjualan", color: theme === "dark" ? "#34D399" : "#059669" },
+                { key: "outUDG", name: "Keluar Gudang", color: theme === "dark" ? "#2DD4BF" : "#0D9488" },
+                { key: "outPOT", name: "Keluar Proses", color: theme === "dark" ? "#818CF8" : "#6366F1" },
+                { key: "outBON", name: "Keluar Internal", color: theme === "dark" ? "#A78BFA" : "#8B5CF6" },
               ],
             }}
           />
@@ -1381,11 +1356,11 @@ export default function FGRollPage() {
             lineKeys={["endQty"]}
             colors={trendColors}
             title="Daily Inventory Trend"
-            subtitle={`End Stock & Change · ${groupSubtitle}`}
+            subtitle={`End Stock & Change · ${trendGroupSubtitle}`}
             dualAxis
             slotId="chart-trend"
             groupBy={chartGroupBy}
-            startDate={startDate}
+            startDate={trendRange.startDate}
           />
         }
         bar={
@@ -1436,7 +1411,7 @@ export default function FGRollPage() {
         dataTable={
           <DataTable
             data={tableData}
-            title="Detail Transaksi FG Roll"
+            title="Detail Transaksi Produk Jadi A"
             subtitle={
               loading
                 ? "Memuat..."
@@ -1452,24 +1427,24 @@ export default function FGRollPage() {
             defaultPageSize={25}
             pageSizeOptions={[25, 50, 100]}
             columns={[
-              { key: "noRoll", label: "NoRoll", type: "code" },
-              { key: "noLHP", label: "NoLHP", type: "text" },
-              { key: "tglLHP", label: "TglLHP", type: "text" },
-              { key: "kodeKertas", label: "KodeKertas", type: "code" },
-              { key: "market", label: "Market", type: "text" },
+              { key: "noRoll", label: "Kode Batch", type: "code" },
+              { key: "noLHP", label: "No Laporan", type: "text" },
+              { key: "tglLHP", label: "Tgl Laporan", type: "text" },
+              { key: "kodeKertas", label: "Kode Item", type: "code" },
+              { key: "market", label: "Pasar", type: "text" },
               { key: "jenis", label: "Jenis", type: "text" },
               { key: "kategori", label: "Kategori", type: "text" },
-              { key: "pm", label: "PM", type: "badge", hideDot: true },
-              { key: "namaProdukPPIC", label: "NamaProdukPPIC", type: "text" },
+              { key: "pm", label: "Unit", type: "badge", hideDot: true },
+              { key: "namaProdukPPIC", label: "Nama Produk", type: "text" },
               {
                 key: "brightness",
-                label: "Brightness",
+                label: "Level Grade",
                 type: "custom",
                 render: (v) => (v != null && v !== 0 ? Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"),
               },
               {
                 key: "grammature",
-                label: "Grammature",
+                label: "Spec Berat",
                 type: "custom",
                 render: (v) => (v != null && v !== 0 ? Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"),
               },
@@ -1479,92 +1454,92 @@ export default function FGRollPage() {
                 type: "custom",
                 render: (v) => (v != null && v !== 0 ? Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"),
               },
-              { key: "satLebar", label: "SatLebar", type: "text" },
+              { key: "satLebar", label: "Satuan Lebar", type: "text" },
               {
                 key: "beginKg",
-                label: `Begin (${qtyLabel})`,
+                label: `Stok Awal (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(getQty(row, "begin")),
               },
               {
                 key: "inPRD",
-                label: `In PRD (${qtyLabel})`,
+                label: `Masuk Produksi (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.inPRD / 1000 : row.inPRD),
               },
               {
                 key: "inUDG",
-                label: `In UDG (${qtyLabel})`,
+                label: `Masuk Gudang (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.inUDG / 1000 : row.inUDG),
               },
               {
                 key: "inPOT",
-                label: `In POT (${qtyLabel})`,
+                label: `Masuk Proses (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.inPOT / 1000 : row.inPOT),
               },
               {
                 key: "inRET",
-                label: `In RET (${qtyLabel})`,
+                label: `Retur Masuk (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.inRET / 1000 : row.inRET),
               },
               {
                 key: "outSALE",
-                label: `Out SALE (${qtyLabel})`,
+                label: `Keluar Jual (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.outSALE / 1000 : row.outSALE),
               },
               {
                 key: "outUDG",
-                label: `Out UDG (${qtyLabel})`,
+                label: `Keluar Gudang (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.outUDG / 1000 : row.outUDG),
               },
               {
                 key: "outPOT",
-                label: `Out POT (${qtyLabel})`,
+                label: `Keluar Proses (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.outPOT / 1000 : row.outPOT),
               },
               {
                 key: "outBON",
-                label: `Out BON (${qtyLabel})`,
+                label: `Keluar Internal (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(qtyUnit === "ton" ? row.outBON / 1000 : row.outBON),
               },
               {
                 key: "endKg",
-                label: `End (${qtyLabel})`,
+                label: `Stok Akhir (${qtyLabel})`,
                 type: "custom",
                 render: (_, row) => fmtQty(getQty(row, "end")),
               },
               {
                 key: "endRp",
-                label: `End Value (${valLabel})`,
+                label: `Nilai Akhir (${valLabel})`,
                 type: "custom",
                 render: (_, row) => formatRupiah(row.endRp),
               },
-              { key: "lokasiRoll", label: "LokasiRoll", type: "text" },
+              { key: "lokasiRoll", label: "Lokasi", type: "text" },
               {
                 key: "diaCore",
-                label: "DiaCore",
+                label: "Diameter",
                 type: "custom",
                 render: (v) => (v != null && v !== 0 ? Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"),
               },
-              { key: "satDiaCore", label: "SatDiaCore", type: "text" },
-              { key: "kodeStock", label: "KodeStock", type: "text" },
-              { key: "kodeKhusus", label: "KodeKhusus", type: "text" },
-              { key: "kodeProblem", label: "KodeProblem", type: "text" },
-              { key: "problem", label: "Problem", type: "text" },
-              { key: "detailProblem", label: "DetailProblem", type: "text" },
-              { key: "description", label: "Description", type: "text" },
-              { key: "disclaimer", label: "Disclaimer", type: "text" },
+              { key: "satDiaCore", label: "Sat Diameter", type: "text" },
+              { key: "kodeStock", label: "Kode Stok", type: "text" },
+              { key: "kodeKhusus", label: "Kode Khusus", type: "text" },
+              { key: "kodeProblem", label: "Kode Masalah", type: "text" },
+              { key: "problem", label: "Masalah", type: "text" },
+              { key: "detailProblem", label: "Detail Masalah", type: "text" },
+              { key: "description", label: "Keterangan", type: "text" },
+              { key: "disclaimer", label: "Catatan", type: "text" },
               { key: "disposisi", label: "Disposisi", type: "text" },
-              { key: "sheeter", label: "Sheeter", type: "text" },
+              { key: "sheeter", label: "Potongan", type: "text" },
               { key: "usiaStock", label: "Usia", type: "faint" },
-              { key: "kategoriSale", label: "Kategori Sale", type: "muted" },
+              { key: "kategoriSale", label: "Kategori Jual", type: "muted" },
             ]}
           />
         }
@@ -1637,14 +1612,14 @@ function SummaryCard({ title, qty, val, qtyLabel, color, status, emptyIfZero, fo
         )
       )}
 
-      {/* Badge jumlah Roll */}
+      {/* Badge jumlah Unit */}
       {extra != null && extra !== "" && !isEmpty && (
         <div
           className={`mt-1.5 inline-flex max-w-full items-center justify-center px-2 sm:px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] font-bold uppercase tracking-wide shadow-xs truncate ${rollBadgeClass}`}
-          title="Jumlah Roll"
+          title="Jumlah Unit"
         >
           <span className="tabular-nums">{rollText}</span>
-          <span className="ml-1">ROLL</span>
+          <span className="ml-1">UNIT</span>
         </div>
       )}
 

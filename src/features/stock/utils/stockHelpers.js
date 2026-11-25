@@ -172,11 +172,11 @@ export function normalizeStockData(rawData, tipe, defaultUnit = "ton") {
     const EndStock_Unit = num(r.EndStock_Unit ?? r.EndStock);
     const Aging_1_6Month = num(r.Aging_1_6Month);
     const Aging_7_12Month = num(r.Aging_7_12Month);
-    const Aging_Over1Year = num(r.Aging_Over1Year ?? ((tipe === "R" || tipe === "A") ? r.Aging_Over6Month : 0));
+    const Aging_Over1Year = num(r.Aging_Over1Year);
     const Aging_Undefined = num(r.Aging_Undefined);
     const Aging_1_6MonthRp = num(r.Aging_1_6MonthRp);
     const Aging_7_12MonthRp = num(r.Aging_7_12MonthRp);
-    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? r.Aging_Over1YearhRp ?? ((tipe === "R" || tipe === "A") ? r.Aging_Over6MonthRp : 0));
+    const Aging_Over1YearRp = num(r.Aging_Over1YearRp ?? r.Aging_Over1YearhRp);
     const Aging_UndefinedRp = num(r.Aging_UndefinedRp);
 
     // Finishing Material (P) Aging Fields

@@ -6,11 +6,8 @@ import {
   Target,
   RotateCcw,
   Presentation,
-  LogOut,
-  User as UserIcon,
   Wrench,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useDateRange } from "../context/DateRangeContext";
 import { usePresentation } from "../context/PresentationContext";
@@ -19,9 +16,7 @@ export default function TopbarKebabMenu() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
-  // Auth Context (User & Logout)
-  const { user, logout } = useAuth();
-  const isPPIC = true; // Seluruh user terautentikasi adalah personil PPIC
+  const isPPIC = false; // Aktifkan fitur Target Filter Tanggal per komponen
 
   // Presentation Context
   const { presentMode, setPresentMode } = usePresentation();
@@ -109,7 +104,6 @@ export default function TopbarKebabMenu() {
                 onClick={() => {
                   setFilterTarget("all");
                   resetTargetRange("all");
-                  slots.forEach((s) => clearOverride?.(s.id));
                 }}
                 className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
                 title="Kembalikan semua ke default"
@@ -228,7 +222,7 @@ export default function TopbarKebabMenu() {
                   <span>Fitur dalam Maintenance</span>
                 </div>
                 <p className="text-[9px] text-amber-700/90 dark:text-amber-300/80 leading-snug">
-                  Fitur target filter tanggal per komponen sedang ditutup (maintenance) untuk role PPIC. Filter tanggal berlaku untuk seluruh data.
+                  Fitur target filter tanggal per komponen sedang ditutup (maintenance). Filter tanggal berlaku untuk seluruh data.
                 </p>
                 <select
                   disabled
@@ -275,43 +269,6 @@ export default function TopbarKebabMenu() {
                 )}
               </>
             )}
-          </div>
-
-          {/* ── 3. Profil Akun & Tombol Logout ── */}
-          <div className="pt-2 border-t border-slate-200/60 dark:border-[#334155]/60 space-y-2">
-            {user && (
-              <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#12181F]/70 border border-slate-200/60 dark:border-[#334155]/60">
-                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                  <UserIcon size={15} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="font-bold text-[11px] text-slate-800 dark:text-[#F8FAFC] truncate">
-                      {user.nama || user.nomorID}
-                    </p>
-                    <span className="text-[9px] px-1.5 py-0.2 rounded-md font-extrabold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-                      {user.kodeDepartemen || "PPIC"}
-                    </span>
-                  </div>
-                  <p className="text-[9px] text-slate-400 dark:text-slate-500 truncate">
-                    ID: {user.nomorID}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                logout();
-              }}
-              title="Keluar dari akun PPIC"
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl font-semibold text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900/80 transition-all cursor-pointer shadow-xs active:scale-[0.99]"
-            >
-              <LogOut size={13} />
-              <span>Keluar (Logout)</span>
-            </button>
           </div>
         </div>
       )}

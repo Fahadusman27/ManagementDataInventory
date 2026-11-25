@@ -24,8 +24,5 @@ func (s *userService) GetUserByID(ctx context.Context, nomorID string) (*model.U
 	if nomorID == "" {
 		return nil, errors.New("nomorID tidak boleh kosong")
 	}
-	// Di sistem legacy, kredensial dicek saat login
-	return &model.User{
-		NomorID: nomorID,
-	}, nil
+	return s.userRepo.FindByNomorID(ctx, nomorID)
 }

@@ -15,7 +15,7 @@ export default function LazyImage({
   height,
   className = "",
   aspectRatio = "aspect-video",
-  fallbackSrc = `${import.meta.env.BASE_URL}logo.webp`,
+  fallbackSrc = `${import.meta.env.BASE_URL}logos.webp`,
   ...props
 }) {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -23,9 +23,8 @@ export default function LazyImage({
 
   return (
     <div
-      className={`relative overflow-hidden bg-slate-100 dark:bg-slate-800 ${
-        aspectRatio ? aspectRatio : ""
-      } ${className}`}
+      className={`relative overflow-hidden bg-slate-100 dark:bg-slate-800 ${aspectRatio ? aspectRatio : ""
+        } ${className}`}
       style={{
         width: width ? (typeof width === "number" ? `${width}px` : width) : undefined,
         height: height ? (typeof height === "number" ? `${height}px` : height) : undefined,
@@ -52,9 +51,8 @@ export default function LazyImage({
           setHasError(true);
           setIsLoaded(true);
         }}
-        className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${
-          isLoaded ? "opacity-100" : "opacity-0"
-        }`}
+        className={`w-full h-full object-cover transition-opacity duration-300 ease-out ${isLoaded ? "opacity-100" : "opacity-0"
+          }`}
         {...props}
       />
     </div>

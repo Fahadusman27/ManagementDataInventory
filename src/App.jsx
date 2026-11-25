@@ -10,15 +10,15 @@ import PresentTopbar from "./shared/components/PresentTopbar";
 import SEO from "./shared/components/SEO";
 
 // ── Code Splitting via React.lazy untuk memangkas TBT & bundle size awal ──
-const FGRollPage            = React.lazy(() => import("./features/fg-roll/pages/FGRollPage"));
-const FGSheeterPage         = React.lazy(() => import("./features/fg-sheeter/pages/FGSheeterPage"));
-const RawMaterialPage       = React.lazy(() => import("./features/stock/pages/RawMaterialPage"));
-const SparepartsPage        = React.lazy(() => import("./features/stock/pages/SparepartsPage"));
-const ChemicalPage          = React.lazy(() => import("./features/stock/pages/ChemicalPage"));
-const FuelPage              = React.lazy(() => import("./features/stock/pages/FuelPage"));
+const FGRollPage = React.lazy(() => import("./features/fg-roll/pages/FGRollPage"));
+const FGSheeterPage = React.lazy(() => import("./features/fg-sheeter/pages/FGSheeterPage"));
+const RawMaterialPage = React.lazy(() => import("./features/stock/pages/RawMaterialPage"));
+const SparepartsPage = React.lazy(() => import("./features/stock/pages/SparepartsPage"));
+const ChemicalPage = React.lazy(() => import("./features/stock/pages/ChemicalPage"));
+const FuelPage = React.lazy(() => import("./features/stock/pages/FuelPage"));
 const FinishingMaterialPage = React.lazy(() => import("./features/stock/pages/FinishingMaterialPage"));
-const GeneralMaterialPage   = React.lazy(() => import("./features/stock/pages/GeneralMaterialPage"));
-const LoginPage             = React.lazy(() => import("./features/auth/pages/LoginPage"));
+const GeneralMaterialPage = React.lazy(() => import("./features/stock/pages/GeneralMaterialPage"));
+const LoginPage = React.lazy(() => import("./features/auth/pages/LoginPage"));
 
 // Loading Fallback untuk Suspense saat memuat chunk halaman on-demand
 function PageLoadingFallback() {
@@ -41,16 +41,46 @@ function LoginLoadingFallback() {
 }
 
 const PAGES = {
-  "fg-roll":             { Component: FGRollPage,             title: "FG Roll",                 subtitle: "Finished Goods Roll" },
-  "fg-sheeter":          { Component: FGSheeterPage,          title: "FG Sheeter",              subtitle: "Finished Goods Sheeter" },
-  "raw-material":        { Component: RawMaterialPage,        title: "Raw Material",            subtitle: "Bahan Baku (Tipe B)" },
-  chemical:              { Component: ChemicalPage,           title: "Chemical",                subtitle: "Bahan Kimia (Tipe K)" },
-  fuel:                  { Component: FuelPage,               title: "Fuel",                    subtitle: "Bahan Bakar (Tipe R)" },
-  "finishing-material":  { Component: FinishingMaterialPage,  title: "Finishing Material",      subtitle: "Finishing Material (Tipe P)" },
-  "general-material":    { Component: GeneralMaterialPage,    title: "General Material",        subtitle: "General Material (Tipe A)" },
-  spareparts:            { Component: SparepartsPage,         title: "Spareparts",              subtitle: "Suku Cadang (Tipe S)" },
-  login:                 { Component: LoginPage,              title: "Login",                   subtitle: "Autentikasi Pengguna" },
+  "produk-a": { Component: FGRollPage, title: "Produk Jadi A", subtitle: "Distribusi Unit Utama" },
+  "produk-b": { Component: FGSheeterPage, title: "Produk Jadi B", subtitle: "Distribusi Kemasan & Palet" },
+  "bahan-baku": { Component: RawMaterialPage, title: "Bahan Baku", subtitle: "Material Produksi Utama" },
+  "bahan-penunjang": { Component: ChemicalPage, title: "Bahan Penunjang", subtitle: "Material Khusus" },
+  "energi-bbm": { Component: FuelPage, title: "Energi & BBM", subtitle: "Pasokan Energi & Bahan Bakar" },
+  "material-kemas": { Component: FinishingMaterialPage, title: "Material Kemas", subtitle: "Material Pengemasan Akhir" },
+  "material-umum": { Component: GeneralMaterialPage, title: "Material Umum", subtitle: "Kebutuhan Operasional" },
+  "suku-cadang": { Component: SparepartsPage, title: "Suku Cadang", subtitle: "Pemeliharaan & Komponen" },
+  login: { Component: LoginPage, title: "Login", subtitle: "Autentikasi Pengguna" },
 };
+
+const DEFAULT_PAGE = "produk-a";
+
+function isDashboardPage(pageId) {
+  return Boolean(pageId && pageId !== "login" && PAGES[pageId]);
+}
+
+function parseRouteFromPath(pathname) {
+  const segments = (pathname || "/").split("/").filter(Boolean);
+  if (segments.length >= 2) {
+    try {
+      const candidatePage = decodeURIComponent(segments[1]);
+      if (isDashboardPage(candidatePage)) {
+        return {
+          userId: decodeURIComponent(segments[0]),
+          pageId: candidatePage,
+        };
+      }
+    } catch {
+      // Abaikan URI malformed dan kembali ke default
+    }
+  }
+  return { userId: "", pageId: DEFAULT_PAGE };
+}
+
+function buildUserRoutePath(userId, pageId) {
+  const safeId = encodeURIComponent(String(userId || "").trim());
+  const safePage = isDashboardPage(pageId) ? pageId : DEFAULT_PAGE;
+  return `/${safeId}/${safePage}`;
+}
 
 function PresentationScaleWrapper({ active, children }) {
   const containerRef = useRef(null);
@@ -142,10 +172,18 @@ function PresentationScaleWrapper({ active, children }) {
 }
 
 function AppContent() {
-  const [activePage, setActivePage] = useState("fg-roll");
-  // Default: sidebar tertutup saat pertama kali buka web pada mobile/tab
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [activePage, setActivePage] = useState(() =>
+    typeof window !== "undefined" ? parseRouteFromPath(window.location.pathname).pageId : DEFAULT_PAGE
+  );
+  // Default: terbuka di desktop (>=1024px), tertutup di mobile/tablet
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.innerWidth < 1024;
+    }
+    return false;
+  });
   const { presentMode, setPresentMode } = usePresentation();
+  const { user, isAuthenticated, isCheckingSession } = useAuth();
 
   useEffect(() => {
     const handleResize = () => {
@@ -155,13 +193,59 @@ function AppContent() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Sinkronisasi route browser: /login saat belum login, /{id}/{halaman} saat sudah login
+  useEffect(() => {
+    if (typeof window === "undefined" || isCheckingSession) return;
+
+    if (!isAuthenticated) {
+      if (window.location.pathname !== "/login") {
+        window.history.replaceState(null, "", "/login");
+      }
+      return;
+    }
+
+    const targetPath = buildUserRoutePath(user?.nomorID, activePage);
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState({ pageId: activePage }, "", targetPath);
+    }
+  }, [isCheckingSession, isAuthenticated, user?.nomorID, activePage]);
+
+  // Dukungan tombol Back/Forward browser
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      if (isCheckingSession) return;
+      if (!isAuthenticated) {
+        if (window.location.pathname !== "/login") {
+          window.history.replaceState(null, "", "/login");
+        }
+        return;
+      }
+      const { pageId } = parseRouteFromPath(window.location.pathname);
+      setActivePage(pageId);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isCheckingSession, isAuthenticated]);
+
   const handleNavigate = (pageId) => {
-    setActivePage(pageId);
-    // Langsung tutup sidebar saat berpindah halaman pada mobile/tablet
-    setSidebarCollapsed(true);
+    const nextPage = isDashboardPage(pageId) ? pageId : DEFAULT_PAGE;
+    setActivePage(nextPage);
+    if (typeof window !== "undefined" && isAuthenticated && user?.nomorID) {
+      const nextPath = buildUserRoutePath(user.nomorID, nextPage);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({ pageId: nextPage }, "", nextPath);
+      }
+    }
+    // Hanya tutup drawer overlay pada mobile/tablet; di desktop sidebar tetap mengikuti toggle manual
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setSidebarCollapsed(true);
+    }
   };
 
-  const { isAuthenticated } = useAuth();
+  if (isCheckingSession) {
+    return <LoginLoadingFallback />;
+  }
 
   // Jika belum login, tampilkan layar LoginPage full screen dengan Suspense
   if (!isAuthenticated) {
@@ -169,20 +253,20 @@ function AppContent() {
       <React.Suspense fallback={<LoginLoadingFallback />}>
         <SEO
           title="Login"
-          description="Portal Login PPIC PT Adiprima Suraprinta. Akses resmi manajemen persediaan dan pergudangan."
+          description="Portal Login Dashboard Management Inventory. Akses resmi manajemen persediaan dan pergudangan."
         />
         <LoginPage />
       </React.Suspense>
     );
   }
 
-  const { Component: ActivePage, title, subtitle } = PAGES[activePage] ?? PAGES["fg-roll"];
+  const { Component: ActivePage, title, subtitle } = PAGES[activePage] ?? PAGES["produk-a"];
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-800 dark:bg-[#12181F] dark:text-[#F8FAFC] antialiased">
       <SEO
         title={title}
-        description={`${title} - ${subtitle || "Sistem Manajemen Inventaris"}. Monitoring data PPIC PT Adiprima Suraprinta secara real-time.`}
+        description={`${title} - ${subtitle || "Sistem Manajemen Inventaris"}. Monitoring data inventaris pergudangan secara real-time.`}
       />
       {!presentMode && (
         <Sidebar

@@ -3,7 +3,7 @@ import StockBarangPage from "./StockBarangPage";
 export default function RawMaterialPage() {
   return (
     <StockBarangPage
-      title="Raw Material"
+      title="Bahan Baku"
       tipe="B"
       defaultUnit="ton"
       showTop5={true}

@@ -8,7 +8,7 @@ import DataTable from "../../../shared/components/charts/DataTable";
 import { getItemColor } from "../../../shared/components/charts/chartUtils";
 import GroupFilter, { GroupEmptyState } from "../../../shared/components/GroupFilter";
 import { matchGroup } from "../../../shared/data/groupingConfig";
-import { useDateRange } from "../../../shared/context/DateRangeContext";
+import { useDateRange, useScopedRangesData } from "../../../shared/context/DateRangeContext";
 import { usePresentation } from "../../../shared/context/PresentationContext";
 import {
   RefreshCw,
@@ -84,12 +84,7 @@ export default function StockBarangPage({
   showUsagePie: _showUsagePie = false,
   showDeptUsage: _showDeptUsage = false,
 }) {
-  const { startDate, endDate, registerPageFilters, chartGroupBy } = useDateRange();
-
-  const [rawData, setRawData] = useState([]);
-  const [overOneYearAlerts, setOverOneYearAlerts] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const { registerPageFilters, chartGroupBy, getDateRangeFor } = useDateRange();
 
   const isChemical = tipe === "K";
   const isRawMaterial = tipe === "B";
@@ -99,9 +94,21 @@ export default function StockBarangPage({
   const isSpareparts = tipe === "S";
   const hasSafetyStock = tipe === "B" || tipe === "P" || tipe === "R" || tipe === "K";
 
+  const fetchStockForType = useCallback(
+    ({ startDate: s, endDate: e, signal, force }) =>
+      fetchStockBarang({ startDate: s, endDate: e, tipe, signal, force }),
+    [tipe]
+  );
+
+  const { rangeCache, loading, error, reload, baseRange } = useScopedRangesData(fetchStockForType);
+  const baseRangeKey = `${baseRange.startDate}_${baseRange.endDate}`;
+
   // Kapasitas gudang Raw Material (Ton) — diambil dari t_WRHCapacity (where Tipe = 'B')
   const WAREHOUSE_CAPACITY_TON = 24500;
-  const [wrhCapacity, setWrhCapacity] = useState(WAREHOUSE_CAPACITY_TON);
+  const wrhCapacity = useMemo(() => {
+    const cap = rangeCache[baseRangeKey]?.warehouseUtil?.maxCapacityTon;
+    return typeof cap === "number" && cap > 0 ? cap : WAREHOUSE_CAPACITY_TON;
+  }, [rangeCache, baseRangeKey]);
 
   // Filter states
   const [selectedGroup, setSelectedGroup] = useState("ALL");
@@ -134,57 +141,59 @@ export default function StockBarangPage({
     tipe === "P" || tipe === "A" || tipe === "S" ? "juta" : "qty"
   ); // "qty" | "juta"
 
-  // Register filter targets
+  // Register filter targets sesuai kartu yang tampil per kategori
   useEffect(() => {
-    const opts = [
-      { id: "chart-movement", label: hasSafetyStock ? "End Stock vs Safety Stock" : "Daily Movement", type: "chart" },
-      { id: "chart-pie", label: "Komposisi by Group", type: "chart" },
-      { id: "chart-trend", label: "Inventory Movement / Trend", type: "chart" },
-      ...(tipe !== "K" ? [{ id: "chart-aging", label: "Aging Stock", type: "chart" }] : []),
-      ...(isChemical ? [
-        { id: "chart-expiry-pie", label: "Komposisi Expired Status", type: "chart" },
+    let opts = [{ id: "kpi-summary", label: "Kartu Ringkasan (KPI)", type: "chart" }];
+    if (isRawMaterial || isFinishing) {
+      opts.push(
+        { id: "chart-movement", label: "End Stock vs Safety Stock", type: "chart" },
+        { id: "chart-aging", label: "Komposisi Aging Stock", type: "chart" },
+        { id: "chart-aging-detail", label: "Items vs Safety (Detail)", type: "chart" }
+      );
+    } else if (isChemical) {
+      opts.push(
+        { id: "chart-movement", label: "End Stock vs Safety Stock", type: "chart" },
+        { id: "chart-pie", label: "Expired Status", type: "chart" },
+        { id: "chart-expiry-detail", label: "Expired Status by Group", type: "chart" },
         { id: "chart-location", label: "End Stock by Location", type: "chart" },
-        { id: "chart-location-detail", label: "Detail End Stock by Location", type: "chart" },
-      ] : []),
-      { id: "table-detail", label: "Tabel Transaksi", type: "table" },
-    ];
+        { id: "chart-location-detail", label: "Detail End Stock by Location", type: "chart" }
+      );
+    } else if (isFuel) {
+      opts.push(
+        { id: "chart-inv-value", label: "End Stock by Inventory Value", type: "chart" },
+        { id: "chart-aging", label: "Komposisi Aging Stock", type: "chart" },
+        { id: "panel-below-safety", label: "Items Below Safety", type: "chart" },
+        { id: "panel-aging-group", label: "Aging Stock by Group", type: "chart" }
+      );
+    } else if (isSpareparts || isGeneral) {
+      opts.push(
+        { id: "chart-aging", label: "Komposisi Aging Stock", type: "chart" },
+        { id: "panel-aging-group", label: "Aging Stock by Group", type: "chart" },
+        { id: "chart-movement", label: "End Stock by Inventory Value by Group", type: "chart" }
+      );
+    } else {
+      opts.push(
+        { id: "chart-movement", label: hasSafetyStock ? "End Stock vs Safety Stock" : "Daily Movement", type: "chart" },
+        { id: "chart-aging", label: "Aging Stock", type: "chart" }
+      );
+    }
+    opts.push({ id: "table-detail", label: "Tabel Transaksi", type: "table" });
     registerPageFilters?.(opts);
-  }, [registerPageFilters, hasSafetyStock, isChemical, tipe]);
+  }, [registerPageFilters, hasSafetyStock, isChemical, isRawMaterial, isFinishing, isFuel, isSpareparts, isGeneral, tipe]);
 
-  // Load data
-  const loadData = useCallback((force = false) => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+  // ── Normalisasi Data per rentang tanggal ──────────────────
+  const normalizedByRange = useMemo(() => {
+    const out = {};
+    Object.entries(rangeCache).forEach(([key, res]) => {
+      out[key] = normalizeStockData(res?.data || [], tipe, defaultUnit);
+    });
+    return out;
+  }, [rangeCache, tipe, defaultUnit]);
 
-    fetchStockBarang({ startDate, endDate, tipe, signal: controller.signal, force })
-      .then((res) => {
-        setRawData(res.data);
-        if (res?.warehouseUtil && typeof res.warehouseUtil.maxCapacityTon === "number" && res.warehouseUtil.maxCapacityTon > 0) {
-          setWrhCapacity(res.warehouseUtil.maxCapacityTon);
-        }
-        setOverOneYearAlerts(res.overOneYearAlerts || []);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (err.name !== "AbortError") {
-          setError(err.message ?? "Gagal mengambil data inventaris");
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [startDate, endDate, tipe]);
-
-  useEffect(() => {
-    const cleanup = loadData(false);
-    return cleanup;
-  }, [loadData]);
-
-  // ── Normalisasi Data ──────────────────────────────────────
-  const normalized = useMemo(() => {
-    return normalizeStockData(rawData, tipe, defaultUnit);
-  }, [rawData, tipe, defaultUnit]);
+  const baseNormalized = useMemo(
+    () => normalizedByRange[baseRangeKey] || [],
+    [normalizedByRange, baseRangeKey]
+  );
 
   // Unit conversion helpers
   const qty = useCallback(
@@ -221,46 +230,99 @@ export default function StockBarangPage({
       maximumFractionDigits: 2,
     });
 
-  // ── Filter Data ───────────────────────────────────────────
-  const filteredData = useMemo(() => {
-    return normalized.filter((r) => {
-      if (selectedGroup !== "ALL") {
-        if (!matchGroup(r.group, selectedGroup)) return false;
-      }
-      if (selectedItem !== "ALL" && r.itemId !== selectedItem) return false;
-      if (filterOverOneYearOnly) {
-        if (isChemical) {
-          const s = String(r.agingRaw).toLowerCase();
-          if (!s.includes("> 1 th") && !s.includes("> 1 tahun") && !s.includes("> 12 bln")) {
-            return false;
+  // ── Filter Data per rentang tanggal (Isolasi penuh per kartu) ──
+  const filteredByRange = useMemo(() => {
+    const out = {};
+    Object.entries(normalizedByRange).forEach(([key, rows]) => {
+      out[key] = rows.filter((r) => {
+        if (selectedGroup !== "ALL") {
+          if (!matchGroup(r.group, selectedGroup)) return false;
+        }
+        if (selectedItem !== "ALL" && r.itemId !== selectedItem) return false;
+        if (filterOverOneYearOnly) {
+          if (isChemical) {
+            const s = String(r.agingRaw).toLowerCase();
+            if (!s.includes("> 1 th") && !s.includes("> 1 tahun") && !s.includes("> 12 bln")) {
+              return false;
+            }
           }
         }
-      }
-      if (agingFilter !== "ALL") {
-        if (isFuel) {
-          const v = getFuelAgingValue(r, agingFilter, false);
-          if (v <= 0) return false;
-        } else {
-          const v = Number(r.raw?.[agingFilter] ?? r[agingFilter]) || 0;
-          if (v <= 0) return false;
+        if (agingFilter !== "ALL") {
+          if (isFuel) {
+            const v = getFuelAgingValue(r, agingFilter, false);
+            if (v <= 0) return false;
+          } else {
+            const v = Number(r.raw?.[agingFilter] ?? r[agingFilter]) || 0;
+            if (v <= 0) return false;
+          }
         }
-      }
-      if (expiryFilter !== "ALL") {
-        const rawStatus = r.raw?.ExpiredStatus || r.ExpiredStatus || r.expiredStatus || "";
-        const s = String(rawStatus).toLowerCase().trim();
-        if (expiryFilter === "Expired") {
-          if (!isExpiredStatus(rawStatus)) return false;
-        } else if (expiryFilter === "<=30 d") {
-          if (!s.includes("30") && !s.includes("<=") && !s.includes("≤")) return false;
-        } else if (expiryFilter === "31-90 d") {
-          if (!s.includes("31") && (!s.includes("90") || s.includes(">"))) return false;
-        } else if (expiryFilter === ">90 d") {
-          if (!s.includes(">90") && !s.includes("> 90") && !s.includes(">")) return false;
+        if (expiryFilter !== "ALL") {
+          const rawStatus = r.raw?.ExpiredStatus || r.ExpiredStatus || r.expiredStatus || "";
+          const s = String(rawStatus).toLowerCase().trim();
+          if (expiryFilter === "Expired") {
+            if (!isExpiredStatus(rawStatus)) return false;
+          } else if (expiryFilter === "<=30 d") {
+            if (!s.includes("30") && !s.includes("<=") && !s.includes("≤")) return false;
+          } else if (expiryFilter === "31-90 d") {
+            if (!s.includes("31") && (!s.includes("90") || s.includes(">"))) return false;
+          } else if (expiryFilter === ">90 d") {
+            if (!s.includes(">90") && !s.includes("> 90") && !s.includes(">")) return false;
+          }
         }
-      }
-      return true;
+        return true;
+      });
     });
-  }, [normalized, selectedGroup, selectedItem, filterOverOneYearOnly, isChemical, isFuel, agingFilter, expiryFilter]);
+    return out;
+  }, [normalizedByRange, selectedGroup, selectedItem, filterOverOneYearOnly, isChemical, isFuel, agingFilter, expiryFilter]);
+
+  const scopedByRange = useMemo(() => {
+    const out = {};
+    Object.entries(filteredByRange).forEach(([key, rows]) => {
+      let next = rows;
+      if (drillGroup) {
+        next = next.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
+      }
+      if (drillItem) {
+        const k = String(drillItem).toLowerCase();
+        next = next.filter(
+          (r) =>
+            String(r.nama || "").toLowerCase() === k ||
+            String(r.nama || "").toLowerCase().includes(k) ||
+            String(r.itemId || "").toLowerCase() === k
+        );
+      }
+      out[key] = next;
+    });
+    return out;
+  }, [filteredByRange, drillGroup, drillItem]);
+
+  const getFilteredScope = useCallback(
+    (componentId) => {
+      const range = getDateRangeFor(componentId);
+      const key = `${range.startDate}_${range.endDate}`;
+      return {
+        range,
+        data: filteredByRange[key] ?? filteredByRange[baseRangeKey] ?? [],
+      };
+    },
+    [getDateRangeFor, filteredByRange, baseRangeKey]
+  );
+
+  const getScopedScope = useCallback(
+    (componentId) => {
+      const range = getDateRangeFor(componentId);
+      const key = `${range.startDate}_${range.endDate}`;
+      return {
+        range,
+        data: scopedByRange[key] ?? scopedByRange[baseRangeKey] ?? [],
+      };
+    },
+    [getDateRangeFor, scopedByRange, baseRangeKey]
+  );
+
+  const kpiFilteredData = useMemo(() => getFilteredScope("kpi-summary").data, [getFilteredScope]);
+  const tableScope = useMemo(() => getScopedScope("table-detail"), [getScopedScope]);
+  const tableFilteredScope = useMemo(() => getFilteredScope("table-detail"), [getFilteredScope]);
 
   // ── Summary KPI Calculations ──────────────────────────────
   const summary = useMemo(() => {
@@ -278,7 +340,7 @@ export default function StockBarangPage({
     let unsafeCount = 0;
     const expiredItemKeys = new Set();
 
-    filteredData.forEach((r) => {
+    kpiFilteredData.forEach((r) => {
       beginQty += qty(r.beginQty);
       beginVal += valMultiplier(r.beginRp);
       inQty += qty(r.inQty);
@@ -362,13 +424,13 @@ export default function StockBarangPage({
       changeQty: endQty - beginQty,
       changeVal: endVal - beginVal,
     };
-  }, [filteredData, qty, valMultiplier, isChemical, tipe, hasSafetyStock]);
+  }, [kpiFilteredData, qty, valMultiplier, isChemical, tipe, hasSafetyStock]);
 
   // Warehouse Utilization khusus Raw Material ('B')
   const warehouseUtil = useMemo(() => {
     if (!isRawMaterial) return null;
     let totalTon = 0;
-    filteredData.forEach((r) => {
+    kpiFilteredData.forEach((r) => {
       totalTon += Number(r.raw?.EndStock_Unit ?? r.endQty) / 1000;
     });
     const cap = wrhCapacity || WAREHOUSE_CAPACITY_TON;
@@ -378,65 +440,16 @@ export default function StockBarangPage({
       capacity: cap,
       pct: Number(pct.toFixed(2)),
     };
-  }, [filteredData, isRawMaterial, wrhCapacity, WAREHOUSE_CAPACITY_TON]);
+  }, [kpiFilteredData, isRawMaterial, wrhCapacity, WAREHOUSE_CAPACITY_TON]);
 
   const agingCategoryConfig = AGING_CONFIGS[tipe];
-
-  const agingSummary = useMemo(() => {
-    if (!agingCategoryConfig) return [];
-    const totals = {};
-    agingCategoryConfig.keys.forEach((k) => (totals[k] = 0));
-
-    filteredData.forEach((r) => {
-      agingCategoryConfig.keys.forEach((k) => {
-        if (tipe === "R") {
-          if (agingUnit === "juta") {
-            totals[k] += valMultiplier(getFuelAgingValue(r, k, true));
-          } else {
-            totals[k] += qty(getFuelAgingValue(r, k, false));
-          }
-        } else if (agingUnit === "juta") {
-          const rpKey = `${k}Rp`;
-          totals[k] += valMultiplier(num(r.raw[rpKey] ?? r.raw[k + "_Rp"] ?? r.raw[k + "hRp"] ?? r[rpKey] ?? 0));
-        } else {
-          totals[k] += qty(num(r.raw[k] ?? r[k]));
-        }
-      });
-    });
-
-    const grand = Object.values(totals).reduce((s, v) => s + v, 0) || 1;
-    return agingCategoryConfig.keys.map((k) => ({
-      key: k,
-      label: agingCategoryConfig.labels[k] || k,
-      color: agingCategoryConfig.colors[k] || "#38BDF8",
-      value: totals[k],
-      pct: (totals[k] / grand) * 100,
-    }));
-  }, [filteredData, agingCategoryConfig, qty, valMultiplier, agingUnit, tipe]);
-
-  // Data terfilter drillGroup / drillItem (klik chart → chart & tabel lain ikut)
-  const scopedData = useMemo(() => {
-    let rows = filteredData;
-    if (drillGroup) {
-      rows = rows.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
-    }
-    if (drillItem) {
-      const key = String(drillItem).toLowerCase();
-      rows = rows.filter(
-        (r) =>
-          String(r.nama || "").toLowerCase() === key ||
-          String(r.nama || "").toLowerCase().includes(key) ||
-          String(r.itemId || "").toLowerCase() === key
-      );
-    }
-    return rows;
-  }, [filteredData, drillGroup, drillItem]);
 
   // Raw Material / Chemical: End vs Safety per Group PPIC
   const endVsSafetyByGroup = useMemo(() => {
     if (!hasSafetyStock) return [];
+    const { data: src } = getFilteredScope("chart-movement");
     const map = {};
-    filteredData.forEach((r) => {
+    src.forEach((r) => {
       const key = r.group && r.group !== "–" ? r.group : "Lainnya";
       if (!map[key]) map[key] = { group: key, endQty: 0, safetyQty: 0, endVal: 0, unsafeItems: 0 };
       const itemEndQty = (isRawMaterial || isFinishing) && agingFilter !== "ALL"
@@ -467,12 +480,12 @@ export default function StockBarangPage({
       .filter((row) => row.endQty > 0 || row.safetyQty > 0)
       .map((row) => ({ ...row, gap: row.endQty - row.safetyQty }))
       .sort((a, b) => b.endQty - a.endQty);
-  }, [filteredData, hasSafetyStock, qty, valMultiplier, tipe, isRawMaterial, isFinishing, agingFilter]);
+  }, [getFilteredScope, hasSafetyStock, qty, valMultiplier, tipe, isRawMaterial, isFinishing, agingFilter]);
 
-  // Aging composition stacked by Group (ikuti drillGroup)
+  // Aging composition stacked by Group (panel-aging-group)
   const agingByGroup = useMemo(() => {
     if (!agingCategoryConfig || isChemical) return [];
-    const src = scopedData;
+    const { data: src } = getScopedScope("panel-aging-group");
     const map = {};
     src.forEach((r) => {
       const key = r.group && r.group !== "–" ? r.group : "Lainnya";
@@ -490,12 +503,14 @@ export default function StockBarangPage({
       });
     });
     return Object.values(map).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
-  }, [scopedData, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe, agingFilter]);
+  }, [getScopedScope, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe, agingFilter]);
 
-  // Detail item untuk card Items vs Safety (Detail) di bawah pie chart
+  // Detail item untuk card Items vs Safety (Detail) (chart-aging-detail)
   const agingByItem = useMemo(() => {
     if (!agingCategoryConfig || isChemical) return [];
-    const src = drillGroup ? scopedData : filteredData;
+    const src = drillGroup
+      ? getScopedScope("chart-aging-detail").data
+      : getFilteredScope("chart-aging-detail").data;
     const list = [];
     src.forEach((r) => {
       const itemRow = {
@@ -512,7 +527,6 @@ export default function StockBarangPage({
         itemRow[k] = v;
         itemRow.total += v;
       });
-      // Tampilkan semua detail item (fallback ke endQty jika total aging kosong dan tidak filter aging)
       if (agingFilter === "ALL" && itemRow.total === 0 && (num(r.endQty) > 0 || num(r.endRp) > 0)) {
         const fallbackVal = agingUnit === "juta" ? valMultiplier(r.endRp) : qty(r.endQty);
         const undefKey = agingCategoryConfig.keys.includes("Aging_Undefined")
@@ -526,15 +540,17 @@ export default function StockBarangPage({
       }
     });
     return list.sort((a, b) => b.total - a.total);
-  }, [drillGroup, scopedData, filteredData, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe, agingFilter]);
+  }, [drillGroup, getScopedScope, getFilteredScope, agingCategoryConfig, isChemical, qty, valMultiplier, agingUnit, tipe, agingFilter]);
 
-  // Aging summary ikut drillGroup
+  // Aging summary (chart-aging)
   const agingSummaryScoped = useMemo(() => {
-    if (!agingCategoryConfig) return agingSummary;
-    if (!drillGroup) return agingSummary;
+    if (!agingCategoryConfig) return [];
+    const src = drillGroup
+      ? getScopedScope("chart-aging").data
+      : getFilteredScope("chart-aging").data;
     const totals = {};
     agingCategoryConfig.keys.forEach((k) => (totals[k] = 0));
-    scopedData.forEach((r) => {
+    src.forEach((r) => {
       agingCategoryConfig.keys.forEach((k) => {
         if (tipe === "R") {
           if (agingUnit === "juta") {
@@ -557,47 +573,56 @@ export default function StockBarangPage({
       value: totals[k],
       pct: (totals[k] / grand) * 100,
     }));
-  }, [agingSummary, agingCategoryConfig, drillGroup, scopedData, qty, valMultiplier, agingUnit, tipe]);
+  }, [agingCategoryConfig, drillGroup, getScopedScope, getFilteredScope, qty, valMultiplier, agingUnit, tipe]);
 
-  // End Stock by Items — default SEMUA item; filter jika grup/item diklik
-  const drillItems = useMemo(() => {
-    const src = drillGroup || drillItem ? scopedData : filteredData;
-    return src
-      .map((r) => {
-        let safety = 0;
-        if (tipe === "B" || tipe === "K") {
-          if (r.flagSafetyStock === 1) safety = qty(r.safetyStock);
-        } else if (tipe === "R" || tipe === "P") {
-          if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+  // End Stock by Items — untuk panel kiri (chart-movement) dan Fuel (panel-below-safety)
+  const buildDrillItems = useCallback(
+    (targetId) => {
+      const src = drillGroup || drillItem
+        ? getScopedScope(targetId).data
+        : getFilteredScope(targetId).data;
+      return src
+        .map((r) => {
+          let safety = 0;
+          if (tipe === "B" || tipe === "K") {
+            if (r.flagSafetyStock === 1) safety = qty(r.safetyStock);
+          } else if (tipe === "R" || tipe === "P") {
+            if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+              safety = qty(r.safetyStock);
+            }
+          } else {
             safety = qty(r.safetyStock);
           }
-        } else {
-          safety = qty(r.safetyStock);
-        }
-        const itemEndQty = (isRawMaterial || isFinishing) && agingFilter !== "ALL"
-          ? qty(num(r.raw?.[agingFilter] ?? r[agingFilter]))
-          : qty(r.endQty);
-        const itemEndVal = (isRawMaterial || isFinishing) && agingFilter !== "ALL"
-          ? valMultiplier(num(r.raw?.[`${agingFilter}Rp`] ?? r.raw?.[`${agingFilter}_Rp`] ?? r.raw?.[`${agingFilter}hRp`] ?? (r.endRp * (itemEndQty / (qty(r.endQty) || 1)))))
-          : valMultiplier(r.endRp);
+          const itemEndQty = (isRawMaterial || isFinishing) && agingFilter !== "ALL"
+            ? qty(num(r.raw?.[agingFilter] ?? r[agingFilter]))
+            : qty(r.endQty);
+          const itemEndVal = (isRawMaterial || isFinishing) && agingFilter !== "ALL"
+            ? valMultiplier(num(r.raw?.[`${agingFilter}Rp`] ?? r.raw?.[`${agingFilter}_Rp`] ?? r.raw?.[`${agingFilter}hRp`] ?? (r.endRp * (itemEndQty / (qty(r.endQty) || 1)))))
+            : valMultiplier(r.endRp);
 
-        return {
-          itemId: r.itemId,
-          nama: r.nama,
-          group: r.group,
-          lokasi: r.lokasi,
-          endQty: itemEndQty,
-          endVal: itemEndVal,
-          safetyQty: safety,
-          gap: itemEndQty - safety,
-          expiredStatus: r.expiredStatus,
-          ExpiredStatus: r.ExpiredStatus,
-        };
-      })
-      .sort((a, b) => b.endQty - a.endQty);
-  }, [drillGroup, drillItem, scopedData, filteredData, qty, valMultiplier, tipe, isRawMaterial, isFinishing, agingFilter]);
+          return {
+            itemId: r.itemId,
+            nama: r.nama,
+            group: r.group,
+            lokasi: r.lokasi,
+            endQty: itemEndQty,
+            endVal: itemEndVal,
+            safetyQty: safety,
+            gap: itemEndQty - safety,
+            expiredStatus: r.expiredStatus,
+            ExpiredStatus: r.ExpiredStatus,
+          };
+        })
+        .sort((a, b) => b.endQty - a.endQty);
+    },
+    [drillGroup, drillItem, getScopedScope, getFilteredScope, qty, valMultiplier, tipe, isRawMaterial, isFinishing, agingFilter]
+  );
 
-  // Chemical: Detail item untuk card Expiry Status by Group (Detail)
+  const drillItems = useMemo(() => buildDrillItems("chart-movement"), [buildDrillItems]);
+  const fuelDrillItems = useMemo(() => buildDrillItems("panel-below-safety"), [buildDrillItems]);
+  const expiryDetailDrillItems = useMemo(() => buildDrillItems("chart-expiry-detail"), [buildDrillItems]);
+
+  // Chemical: Detail item untuk card Expiry Status by Group (Detail) (chart-expiry-detail)
   const chemicalExpiryByItem = useMemo(() => {
     if (!isChemical) return [];
     const isRupiah = compositionUnit === "juta" || compositionUnit === "rp";
@@ -609,7 +634,7 @@ export default function StockBarangPage({
       return ">90 d";
     };
 
-    return drillItems.map((r) => {
+    return expiryDetailDrillItems.map((r) => {
       const k = classify(r.expiredStatus);
       const val = isRupiah ? Number(r.endVal) || 0 : Number(r.endQty) || 0;
       const row = {
@@ -623,49 +648,58 @@ export default function StockBarangPage({
       });
       return row;
     });
-  }, [isChemical, drillItems, compositionUnit]);
+  }, [isChemical, expiryDetailDrillItems, compositionUnit]);
 
   // Items below safety stock (Fuel / Finishing / Chemical / RM)
-  const belowSafetyItems = useMemo(() => {
-    if (!hasSafetyStock) return [];
-    const src = drillGroup || drillItem ? scopedData : filteredData;
-    return src
-      .map((r) => {
-        let ss = 0;
-        if (tipe === "B" || tipe === "K") {
-          if (r.flagSafetyStock === 1) ss = qty(r.safetyStock);
-        } else if (tipe === "R" || tipe === "P") {
-          if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+  const computeBelowSafety = useCallback(
+    (targetId) => {
+      if (!hasSafetyStock) return [];
+      const src = drillGroup || drillItem
+        ? getScopedScope(targetId).data
+        : getFilteredScope(targetId).data;
+      return src
+        .map((r) => {
+          let ss = 0;
+          if (tipe === "B" || tipe === "K") {
+            if (r.flagSafetyStock === 1) ss = qty(r.safetyStock);
+          } else if (tipe === "R" || tipe === "P") {
+            if (Number(r.flagSafetyStock) === 1 || num(r.safetyStock) > 0) {
+              ss = qty(r.safetyStock);
+            }
+          } else {
             ss = qty(r.safetyStock);
           }
-        } else {
-          ss = qty(r.safetyStock);
-        }
-        const end = qty(r.endQty);
-        return {
-          itemId: r.itemId,
-          nama: r.nama,
-          group: r.group,
-          lokasi: r.lokasi,
-          sat: r.sat,
-          beginQty: qty(r.beginQty),
-          endQty: end,
-          endVal: valMultiplier(r.endRp),
-          safetyQty: ss,
-          gap: end - ss,
-          expiredStatus: r.expiredStatus,
-          tglExpired: r.tglExpired,
-        };
-      })
-      .filter((r) => r.safetyQty > 0 && r.gap < -0.01)
-      .sort((a, b) => a.gap - b.gap);
-  }, [hasSafetyStock, filteredData, scopedData, drillGroup, drillItem, qty, valMultiplier, tipe]);
+          const end = qty(r.endQty);
+          return {
+            itemId: r.itemId,
+            nama: r.nama,
+            group: r.group,
+            lokasi: r.lokasi,
+            sat: r.sat,
+            beginQty: qty(r.beginQty),
+            endQty: end,
+            endVal: valMultiplier(r.endRp),
+            safetyQty: ss,
+            gap: end - ss,
+            expiredStatus: r.expiredStatus,
+            tglExpired: r.tglExpired,
+          };
+        })
+        .filter((r) => r.safetyQty > 0 && r.gap < -0.01)
+        .sort((a, b) => a.gap - b.gap);
+    },
+    [hasSafetyStock, getScopedScope, getFilteredScope, drillGroup, drillItem, qty, valMultiplier, tipe]
+  );
 
-  // Ranking by inventory value (IDR)
+  const belowSafetyItems = useMemo(() => computeBelowSafety("kpi-summary"), [computeBelowSafety]);
+  const fuelBelowSafetyItems = useMemo(() => computeBelowSafety("panel-below-safety"), [computeBelowSafety]);
+
+  // Ranking by inventory value (IDR) (chart-inv-value)
   const endStockByValue = useMemo(() => {
+    const { data: src } = getFilteredScope("chart-inv-value");
     const map = {};
     const useNameGroup = isFinishing || isGeneral || isSpareparts;
-    filteredData.forEach((r) => {
+    src.forEach((r) => {
       const nama = r.nama && r.nama !== "–" ? r.nama : r.itemId;
       const grup = r.group && r.group !== "–" ? r.group : "";
       const key = useNameGroup && grup ? `${nama} · ${grup}` : nama;
@@ -679,12 +713,13 @@ export default function StockBarangPage({
       .filter((r) => r.value > 0 || r.qty > 0)
       .sort((a, b) => b.value - a.value)
       .slice(0, 12);
-  }, [filteredData, valMultiplier, qty, qtyLabel, isFinishing, isGeneral, isSpareparts]);
+  }, [getFilteredScope, valMultiplier, qty, qtyLabel, isFinishing, isGeneral, isSpareparts]);
 
-  // End Stock by Inventory Value by Group
+  // End Stock by Inventory Value by Group (chart-movement pada Spareparts/General)
   const endStockByGroupValue = useMemo(() => {
+    const { data: src } = getFilteredScope("chart-movement");
     const map = {};
-    filteredData.forEach((r) => {
+    src.forEach((r) => {
       const key = r.group && r.group !== "–" ? r.group : "Lainnya";
       if (!map[key]) {
         map[key] = { label: key, value: 0, qty: 0 };
@@ -702,39 +737,13 @@ export default function StockBarangPage({
     return Object.values(map)
       .filter((r) => r.value > 0 || r.qty > 0)
       .sort((a, b) => b.value - a.value);
-  }, [filteredData, valMultiplier, qty, agingFilter]);
+  }, [getFilteredScope, valMultiplier, qty, agingFilter]);
 
-  // Pie by group scoped
-  const pieByGroupScoped = useMemo(() => {
-    const map = {};
-    scopedData.forEach((r) => {
-      const key = r.group && r.group !== "–" ? r.group : "Lainnya";
-      const v = compositionUnit === "juta" ? valMultiplier(r.endRp) : qty(r.endQty);
-      if (v > 0) map[key] = (map[key] || 0) + v;
-    });
-    return Object.entries(map)
-      .map(([name, value]) => ({ name, value, color: getItemColor(name) }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 10);
-  }, [scopedData, compositionUnit, valMultiplier, qty]);
-
-  // End Stock by Location (Chemical)
+  // End Stock by Location (Chemical) (chart-location)
   const pieByLocationScoped = useMemo(() => {
     if (!isChemical) return [];
     const map = {};
-    let src = filteredData;
-    if (drillGroup) {
-      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
-    }
-    if (drillItem) {
-      const key = String(drillItem).toLowerCase();
-      src = src.filter(
-        (r) =>
-          String(r.nama || "").toLowerCase() === key ||
-          String(r.nama || "").toLowerCase().includes(key) ||
-          String(r.itemId || "").toLowerCase() === key
-      );
-    }
+    const { data: src } = getScopedScope("chart-location");
 
     src.forEach((r) => {
       const rawLoc =
@@ -753,27 +762,14 @@ export default function StockBarangPage({
         color: getChemicalLocationColor(name),
       }))
       .sort((a, b) => b.value - a.value);
-  }, [isChemical, filteredData, drillGroup, drillItem, compositionUnit, valMultiplier, qty]);
+  }, [isChemical, getScopedScope, compositionUnit, valMultiplier, qty]);
 
-  // Detail End Stock by Location (Chemical) — Bar Chart per NmLokasi
+  // Detail End Stock by Location (Chemical) — Bar Chart per NmLokasi (chart-location-detail)
   const chemicalLocationDetail = useMemo(() => {
     if (!isChemical) return [];
     const isRupiah = compositionUnit === "juta" || compositionUnit === "rp";
     const map = {};
-
-    let src = filteredData;
-    if (drillGroup) {
-      src = src.filter((r) => matchGroup(r.group, drillGroup) || r.group === drillGroup);
-    }
-    if (drillItem) {
-      const key = String(drillItem).toLowerCase();
-      src = src.filter(
-        (r) =>
-          String(r.nama || "").toLowerCase() === key ||
-          String(r.nama || "").toLowerCase().includes(key) ||
-          String(r.itemId || "").toLowerCase() === key
-      );
-    }
+    const { data: src } = getScopedScope("chart-location-detail");
 
     src.forEach((r) => {
       const rawLoc =
@@ -813,9 +809,9 @@ export default function StockBarangPage({
       }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [isChemical, filteredData, drillGroup, drillItem, drillLocationGroup, compositionUnit, valMultiplier, qty]);
+  }, [isChemical, getScopedScope, drillLocationGroup, compositionUnit, valMultiplier, qty]);
 
-  // Chemical: Expired Status Pie
+  // Chemical: Expired Status Pie (chart-pie)
   const chemicalExpiryPie = useMemo(() => {
     if (!isChemical) return [];
     const map = {
@@ -836,7 +832,8 @@ export default function StockBarangPage({
       return "> 90 Hari";
     };
 
-    scopedData.forEach((r) => {
+    const { data: src } = getScopedScope("chart-pie");
+    src.forEach((r) => {
       const rawStatus = val(r.raw?.ExpiredStatus) ?? val(r.ExpiredStatus) ?? val(r.expiredStatus) ?? "–";
       const canonical = normalizeStatus(rawStatus);
       if (!canonical) return;
@@ -861,13 +858,15 @@ export default function StockBarangPage({
         color: getExpiredStatusColor(name),
       }))
       .filter((d) => d.value > 0);
-  }, [isChemical, scopedData, compositionUnit, valMultiplier, qty]);
+  }, [isChemical, getScopedScope, compositionUnit, valMultiplier, qty]);
 
-  // 1. End Stock vs Safety Stock (Trend / Movement)
+  // 1. End Stock vs Safety Stock (Trend / Movement) (chart-movement)
+  const movementRange = getFilteredScope("chart-movement").range;
   const movementChartData = useMemo(() => {
+    const { data: src } = getFilteredScope("chart-movement");
     if (hasSafetyStock) {
       const map = {};
-      filteredData.forEach((r) => {
+      src.forEach((r) => {
         const key = r.group && r.group !== "–" ? r.group : r.nama;
         if (!map[key]) {
           map[key] = {
@@ -889,7 +888,7 @@ export default function StockBarangPage({
       return Object.values(map).sort((a, b) => b.endQty - a.endQty).slice(0, 12);
     } else {
       const map = {};
-      filteredData.forEach((r) => {
+      src.forEach((r) => {
         const key = r.group && r.group !== "–" ? r.group : r.nama;
         if (!map[key]) {
           map[key] = {
@@ -904,7 +903,7 @@ export default function StockBarangPage({
       });
       return Object.values(map).sort((a, b) => (b.inQty + b.outQty) - (a.inQty + a.outQty)).slice(0, 12);
     }
-  }, [filteredData, hasSafetyStock, qty, tipe]);
+  }, [getFilteredScope, hasSafetyStock, qty, tipe]);
 
   // ── Table Column Definition ───────────────────────────────
   const tableColumns = useMemo(() => {
@@ -1053,7 +1052,7 @@ export default function StockBarangPage({
 
               <GroupFilter
                 pageKey={tipe}
-                data={normalized}
+                data={baseNormalized}
                 selected={selectedGroup}
                 onChange={setSelectedGroup}
                 groupKey="group"
@@ -1079,7 +1078,7 @@ export default function StockBarangPage({
           {/* Right Controls: Refresh + Unit Toggle */}
           <div className="flex items-center gap-1.5 ml-auto flex-wrap">
             <button
-              onClick={() => loadData(true)}
+              onClick={() => reload(true)}
               disabled={loading}
               title="Segarkan data dari database"
               aria-label="Refresh Data"
@@ -1197,7 +1196,7 @@ export default function StockBarangPage({
             )}
 
             <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-medium hidden sm:inline">
-              {filteredData.length.toLocaleString("id-ID")} baris
+              {tableScope.data.length.toLocaleString("id-ID")} baris
             </span>
           </div>
         </div>
@@ -1207,7 +1206,7 @@ export default function StockBarangPage({
           <div className="md:hidden pt-2 mt-2 border-t border-slate-200 dark:border-[#334155] space-y-2 animate-fade-in">
             <GroupFilter
               pageKey={tipe}
-              data={normalized}
+              data={baseNormalized}
               selected={selectedGroup}
               onChange={setSelectedGroup}
               groupKey="group"
@@ -1412,12 +1411,12 @@ export default function StockBarangPage({
 
           {(rmViewTab === "table" || rmViewTab === "all") && (
             <DataTable
-              data={scopedData}
+              data={tableScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                  : `${tableScope.data.length.toLocaleString("id-ID")} baris · ${tableScope.range.startDate} s/d ${tableScope.range.endDate}${
                       drillGroup ? ` · filter: ${drillGroup}` : ""
                     }`
               }
@@ -1507,12 +1506,12 @@ export default function StockBarangPage({
 
           {(rmViewTab === "table" || rmViewTab === "all") && (
             <DataTable
-              data={scopedData}
+              data={tableScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                  : `${tableScope.data.length.toLocaleString("id-ID")} baris · ${tableScope.range.startDate} s/d ${tableScope.range.endDate}${
                       drillGroup ? ` · filter: ${drillGroup}` : ""
                     }`
               }
@@ -1591,12 +1590,12 @@ export default function StockBarangPage({
 
           {(rmViewTab === "table" || rmViewTab === "all") && (
             <DataTable
-              data={scopedData}
+              data={tableScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                  : `${tableScope.data.length.toLocaleString("id-ID")} baris · ${tableScope.range.startDate} s/d ${tableScope.range.endDate}${
                       drillGroup ? ` · filter: ${drillGroup}` : ""
                     }${drillItem ? ` · item: ${drillItem}` : ""}`
               }
@@ -1656,8 +1655,8 @@ export default function StockBarangPage({
               endStockByValue={endStockByValue}
               valLabel={valLabel}
               qtyLabel={qtyLabel}
-              belowSafetyItems={belowSafetyItems}
-              drillItems={drillItems}
+              belowSafetyItems={fuelBelowSafetyItems}
+              drillItems={fuelDrillItems}
               agingSummaryScoped={agingSummaryScoped}
               agingFilter={agingFilter}
               setAgingFilter={setAgingFilter}
@@ -1671,12 +1670,12 @@ export default function StockBarangPage({
 
           {(rmViewTab === "table" || rmViewTab === "all") && (
             <DataTable
-              data={scopedData}
+              data={tableScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                  : `${tableScope.data.length.toLocaleString("id-ID")} baris · ${tableScope.range.startDate} s/d ${tableScope.range.endDate}${
                       drillGroup ? ` · filter: ${drillGroup}` : ""
                     }${agingFilter !== "ALL" ? ` · aging: ${AGING_CONFIGS.R?.labels?.[agingFilter] || agingFilter}` : ""}`
               }
@@ -1759,12 +1758,12 @@ export default function StockBarangPage({
 
           {(rmViewTab === "table" || rmViewTab === "all") && (
             <DataTable
-              data={scopedData}
+              data={tableScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${scopedData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}${
+                  : `${tableScope.data.length.toLocaleString("id-ID")} baris · ${tableScope.range.startDate} s/d ${tableScope.range.endDate}${
                       drillGroup ? ` · filter: ${drillGroup}` : ""
                     }${agingFilter !== "ALL" ? ` · aging: ${agingCategoryConfig?.labels?.[agingFilter] || agingFilter}` : ""}`
               }
@@ -1786,7 +1785,7 @@ export default function StockBarangPage({
               subtitle={`In vs Out · ${selectedGroup}`}
               slotId="chart-movement"
               groupBy={chartGroupBy}
-              startDate={startDate}
+              startDate={movementRange.startDate}
               series={{
                 in: [{ key: "inQty", name: "Stock In", color: "#0EA5E9" }],
                 out: [{ key: "outQty", name: "Stock Out", color: "#EF4444" }],
@@ -1857,12 +1856,12 @@ export default function StockBarangPage({
           }
           dataTable={
             <DataTable
-              data={filteredData}
+              data={tableFilteredScope.data}
               title={`Detail Inventaris: ${title}`}
               subtitle={
                 loading
                   ? "Memuat data dari database..."
-                  : `${filteredData.length.toLocaleString("id-ID")} baris · ${startDate} s/d ${endDate}`
+                  : `${tableFilteredScope.data.length.toLocaleString("id-ID")} baris · ${tableFilteredScope.range.startDate} s/d ${tableFilteredScope.range.endDate}`
               }
               searchKeys={searchKeys}
               columns={tableColumns}

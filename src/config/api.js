@@ -1,3 +1,5 @@
+import { unwrapEncryptedResponse } from "../utils/cryptoPayload";
+
 /**
  * Konfigurasi Base URL REST API Golang
  * 
@@ -8,7 +10,7 @@
  *    antar-komputer di jaringan lokal (LAN).
  * 
  * 2. Mode Produksi (npm run build / web server):
- *    - Jika VITE_API_BASE_URL diatur di .env -> gunakan URL tersebut (misal: http://172.16.1.7:8080).
+ *    - Jika VITE_API_BASE_URL diatur di .env -> gunakan URL tersebut (misal: http://localhost:9988).
  *    - Jika VITE_API_BASE_URL dikosongkan atau VITE_USE_PROXY=true -> gunakan relative path ""
  *      (sangat direkomendasikan saat dideploy di Apache/Nginx dengan SSL yang me-reverse proxy /api).
  *    - Fallback: otomatis mendeteksi protokol dan hostname browser dengan port backend.
@@ -55,55 +57,46 @@ export const apiUrl = (path) => {
   return `${API_BASE_URL}${cleanPath}`;
 };
 
-export const TOKEN_STORAGE_KEY = "adiprima_inventory_token";
+export const TOKEN_STORAGE_KEY = "inventory_auth_token";
 
 /**
- * Mengambil token autentikasi JWT dari localStorage
+ * Mengambil token autentikasi (sekarang dikelola di HttpOnly encrypted cookie)
  * @returns {string}
  */
-export const getAuthToken = () => {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
-  } catch {
-    return "";
-  }
-};
+export const getAuthToken = () => "";
 
 /**
- * Helper untuk menyisipkan header Authorization: Bearer <token>
+ * Helper untuk menyusun header request API
  * @param {Record<string, string>} customHeaders 
  * @returns {Record<string, string>}
  */
-export const getAuthHeaders = (customHeaders = {}) => {
-  const headers = { ...customHeaders };
-  const token = getAuthToken();
-  if (token && !headers["Authorization"] && !headers["authorization"]) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  return headers;
-};
+export const getAuthHeaders = (customHeaders = {}) => ({ ...customHeaders });
 
 /**
- * Wrapper fetch terotentikasi yang otomatis menyertakan header Authorization
- * dan menangani respons 401 (Unauthorized) dengan event global.
+ * Wrapper fetch terotentikasi via HttpOnly encrypted cookie (credentials: "include"),
+ * sekaligus mendekripsi response JSON terenkripsi dari backend secara transparan.
  * @param {string} pathOrUrl 
- * @param {RequestInit} options 
+ * @param {RequestInit & { skipUnauthorizedEvent?: boolean }} options 
  * @returns {Promise<Response>}
  */
 export const authFetch = async (pathOrUrl, options = {}) => {
+  const { skipUnauthorizedEvent = false, headers: customHeaders, ...fetchOptions } = options;
   const url =
     pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")
       ? pathOrUrl
       : apiUrl(pathOrUrl);
 
-  const headers = getAuthHeaders(options.headers);
-  const response = await fetch(url, {
-    ...options,
+  const headers = getAuthHeaders(customHeaders);
+  const rawResponse = await fetch(url, {
+    ...fetchOptions,
+    credentials: fetchOptions.credentials ?? "include",
     headers,
   });
 
-  if (response.status === 401 && typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("adiprima:unauthorized"));
+  const response = await unwrapEncryptedResponse(rawResponse);
+
+  if (response.status === 401 && !skipUnauthorizedEvent && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("app:unauthorized"));
   }
 
   return response;

@@ -50,8 +50,8 @@ type InventoryFGRoll struct {
 	Problem        sql.NullString
 	DetailProblem  sql.NullString
 	Description    sql.NullString
-	Disclaimer     sql.NullInt64
-	Disposisi      sql.NullInt64
+	Disclaimer     sql.NullString
+	Disposisi      sql.NullString
 	Sheeter        sql.NullInt64
 	UsiaStock      sql.NullString
 	KategoriSale   sql.NullString
@@ -105,8 +105,8 @@ func (r InventoryFGRoll) MarshalJSON() ([]byte, error) {
 		Problem        *string  `json:"Problem,omitempty"`
 		DetailProblem  *string  `json:"DetailProblem,omitempty"`
 		Description    *string  `json:"Description,omitempty"`
-		Disclaimer     *int64   `json:"Disclaimer,omitempty"`
-		Disposisi      *int64   `json:"Disposisi,omitempty"`
+		Disclaimer     *string  `json:"Disclaimer,omitempty"`
+		Disposisi      *string  `json:"Disposisi,omitempty"`
 		Sheeter        *int64   `json:"Sheeter,omitempty"`
 		UsiaStock      *string  `json:"UsiaStock,omitempty"`
 		KategoriSale   *string  `json:"KategoriSale,omitempty"`
@@ -247,11 +247,11 @@ func (r InventoryFGRoll) MarshalJSON() ([]byte, error) {
 	if r.Description.Valid && r.Description.String != "" {
 		f.Description = &r.Description.String
 	}
-	if r.Disclaimer.Valid && r.Disclaimer.Int64 != 0 {
-		f.Disclaimer = &r.Disclaimer.Int64
+	if r.Disclaimer.Valid && r.Disclaimer.String != "" {
+		f.Disclaimer = &r.Disclaimer.String
 	}
-	if r.Disposisi.Valid && r.Disposisi.Int64 != 0 {
-		f.Disposisi = &r.Disposisi.Int64
+	if r.Disposisi.Valid && r.Disposisi.String != "" {
+		f.Disposisi = &r.Disposisi.String
 	}
 	if r.Sheeter.Valid && r.Sheeter.Int64 != 0 {
 		f.Sheeter = &r.Sheeter.Int64

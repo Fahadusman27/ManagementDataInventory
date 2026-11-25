@@ -1,4 +1,4 @@
-# robots.txt for PT Adiprima Suraprinta - PPIC Inventory Dashboard
+# robots.txt for Dashboard Management Inventory
 User-agent: *
 Allow: /
 

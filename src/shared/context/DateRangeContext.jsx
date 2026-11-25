@@ -1,5 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
-import { useAuth } from "./AuthContext";
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from "react";
 
 // ── Helpers ────────────────────────────────────────────────
 /** Format a Date to "YYYY-MM-DD" string (local time). */
@@ -61,8 +60,7 @@ const DateRangeContext = createContext(null);
  *   → Dipanggil oleh Page saat mount untuk mengisi opsi dropdown
  */
 export function DateRangeProvider({ children }) {
-  // Seluruh user terautentikasi adalah personil PPIC (filter tanggal berlaku untuk seluruh data)
-  const isPPIC = true;
+  const isPPIC = false;
 
   // ── Baseline Date range state ──
   const [baseRange, setBaseRange] = useState(() => {
@@ -244,5 +242,108 @@ export function useDateFilter(componentId) {
   const range = getDateRangeFor(componentId);
   const isTargeted = filterTarget === componentId || hasTargetRange(componentId);
   return { ...range, isActive: true, isTargeted };
+}
+
+/**
+ * Mengambil dan menyimpan data terpisah per rentang tanggal unik (baseRange + targetRanges)
+ * sehingga mengubah tanggal pada satu target tidak memengaruhi kartu/komponen lain.
+ */
+export function useScopedRangesData(fetchFn) {
+  const { baseRange, targetRanges, getDateRangeFor } = useDateRange();
+  const [cacheState, setCacheState] = useState(() => ({ fn: fetchFn, map: {} }));
+  const [loadingCount, setLoadingCount] = useState(0);
+  const [error, setError] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const forceRef = useRef(false);
+
+  const effectiveMap = useMemo(
+    () => (cacheState.fn === fetchFn ? cacheState.map : {}),
+    [cacheState, fetchFn]
+  );
+  const effectiveMapRef = useRef(effectiveMap);
+  effectiveMapRef.current = effectiveMap;
+
+  const activeRanges = useMemo(() => {
+    const uniq = new Map();
+    const add = (r) => {
+      if (r?.startDate && r?.endDate) {
+        uniq.set(`${r.startDate}_${r.endDate}`, { startDate: r.startDate, endDate: r.endDate });
+      }
+    };
+    add(baseRange);
+    Object.values(targetRanges || {}).forEach(add);
+    return Array.from(uniq.entries());
+  }, [baseRange, targetRanges]);
+
+  useEffect(() => {
+    const isForce = forceRef.current;
+    forceRef.current = false;
+
+    const toFetch = activeRanges.filter(([key]) => isForce || !effectiveMapRef.current[key]);
+    if (toFetch.length === 0) return;
+
+    const controller = new AbortController();
+    setLoadingCount((c) => c + 1);
+    setError(null);
+
+    Promise.all(
+      toFetch.map(([key, range]) =>
+        fetchFn({
+          startDate: range.startDate,
+          endDate: range.endDate,
+          signal: controller.signal,
+          force: isForce,
+        }).then((res) => [key, res])
+      )
+    )
+      .then((entries) => {
+        if (controller.signal.aborted) return;
+        setCacheState((prev) => ({
+          fn: fetchFn,
+          map: {
+            ...(prev.fn === fetchFn ? prev.map : {}),
+            ...Object.fromEntries(entries),
+          },
+        }));
+      })
+      .catch((err) => {
+        if (err?.name !== "AbortError") {
+          setError(err?.message ?? "Gagal mengambil data");
+        }
+      })
+      .finally(() => {
+        setLoadingCount((c) => Math.max(0, c - 1));
+      });
+
+    return () => controller.abort();
+  }, [activeRanges, fetchFn, refreshTick]);
+
+  const reload = useCallback((force = false) => {
+    forceRef.current = force;
+    setRefreshTick((t) => t + 1);
+  }, []);
+
+  const getResultFor = useCallback(
+    (componentId) => {
+      const range = getDateRangeFor(componentId);
+      const rangeKey = `${range.startDate}_${range.endDate}`;
+      return {
+        range,
+        rangeKey,
+        result: effectiveMap[rangeKey] ?? null,
+      };
+    },
+    [getDateRangeFor, effectiveMap]
+  );
+
+  return {
+    rangeCache: effectiveMap,
+    activeRanges,
+    loading: loadingCount > 0,
+    error,
+    reload,
+    getResultFor,
+    baseRange,
+  };
 }
 

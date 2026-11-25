@@ -9,32 +9,36 @@ import {
   Flame,
   Package,
   Lock,
+  PanelLeftClose,
+  LogOut,
+  User as UserIcon,
 } from "lucide-react";
 
-// Seluruh halaman aktif untuk navigasi PPIC
+// Seluruh halaman aktif untuk navigasi dashboard inventaris
 const ACTIVE_PAGES = new Set([
-  "fg-roll",
-  "fg-sheeter",
-  "raw-material",
-  "chemical",
-  "fuel",
-  "finishing-material",
-  "general-material",
-  "spareparts",
+  "produk-a",
+  "produk-b",
+  "bahan-baku",
+  "bahan-penunjang",
+  "energi-bbm",
+  "material-kemas",
+  "material-umum",
+  "suku-cadang",
 ]);
 
 const NAV_ITEMS = [
-  { id: "fg-roll", label: "FG Roll", Icon: ScrollText, section: "Finished Goods" },
-  { id: "fg-sheeter", label: "FG Sheeter", Icon: Layers, section: "Finished Goods" },
-  { id: "raw-material", label: "Raw Material", Icon: FlaskConical, section: "Inventory" },
-  { id: "chemical", label: "Chemical", Icon: Beaker, section: "Inventory" },
-  { id: "fuel", label: "Fuel", Icon: Flame, section: "Inventory" },
-  { id: "finishing-material", label: "Finishing Material", Icon: Layers, section: "Inventory" },
-  { id: "general-material", label: "General Material", Icon: Package, section: "Inventory" },
-  { id: "spareparts", label: "Spareparts", Icon: Wrench, section: "Inventory" },
+  { id: "produk-a", label: "Produk Jadi A", Icon: ScrollText, section: "Produk Jadi" },
+  { id: "produk-b", label: "Produk Jadi B", Icon: Layers, section: "Produk Jadi" },
+  { id: "bahan-baku", label: "Bahan Baku", Icon: FlaskConical, section: "Stok Material" },
+  { id: "bahan-penunjang", label: "Bahan Penunjang", Icon: Beaker, section: "Stok Material" },
+  { id: "energi-bbm", label: "Energi & BBM", Icon: Flame, section: "Stok Material" },
+  { id: "material-kemas", label: "Material Kemas", Icon: Layers, section: "Stok Material" },
+  { id: "material-umum", label: "Material Umum", Icon: Package, section: "Stok Material" },
+  { id: "suku-cadang", label: "Suku Cadang", Icon: Wrench, section: "Stok Material" },
 ];
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
+  const { user, logout } = useAuth();
 
   // Deteksi tampilan desktop vs mobile/tablet (breakpoint 1024px)
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -44,25 +48,16 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
     return true;
   });
 
-  // State hover otomatis khusus desktop
-  const [isDesktopHovered, setIsDesktopHovered] = useState(false);
-
   useEffect(() => {
     const handleResize = () => {
-      const desktop = window.innerWidth >= 1024;
-      setIsDesktop(desktop);
-      if (!desktop) {
-        setIsDesktopHovered(false);
-      }
+      setIsDesktop(window.innerWidth >= 1024);
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Status terbuka / lebar:
-  // - Pada desktop: Otomatis terbuka saat kursor hover (tanpa tombol)
-  // - Pada mobile & tablet: Dikontrol oleh satu tombol di Topbar
-  const isExpanded = isDesktop ? isDesktopHovered : !collapsed;
+  // Status terbuka / lebar dikontrol manual oleh tombol buka/tutup (tidak auto-close saat hover keluar)
+  const isExpanded = !collapsed;
 
   return (
     <>
@@ -77,12 +72,6 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
 
       {/* ── Sidebar Container ── */}
       <aside
-        onMouseEnter={() => {
-          if (isDesktop) setIsDesktopHovered(true);
-        }}
-        onMouseLeave={() => {
-          if (isDesktop) setIsDesktopHovered(false);
-        }}
         className={`fixed lg:relative left-0 bottom-0 z-40 lg:z-20 flex flex-col flex-shrink-0
           bg-white dark:bg-[#1E293B] border-r border-slate-200 dark:border-[#334155]
           transition-all duration-300 ease-in-out overflow-hidden
@@ -92,41 +81,110 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
             }`
           }`}
       >
-        {/* ── Header / Brand (Tanpa Background Warna) ── */}
+        {/* ── Header / Brand + Tombol Tutup (Saat Terbuka) / Klik Logo untuk Buka (Saat Tertutup) ── */}
         <div
-          className={`flex items-center gap-3 px-3 h-12 md:h-13 border-b border-slate-200 dark:border-[#334155] flex-shrink-0
-            ${!isExpanded && isDesktop ? "justify-center" : "justify-start"}`}
+          className={`flex items-center gap-2 px-3 h-12 md:h-13 border-b border-slate-200 dark:border-[#334155] flex-shrink-0
+            ${!isExpanded && isDesktop ? "justify-center" : "justify-between"}`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`flex items-center justify-center flex-shrink-0 bg-transparent transition-all ${isExpanded ? "w-9 h-9" : "w-8 h-8"
-                }`}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}logo.webp`}
-                alt="PT Adiprima Suraprinta"
-                width="32"
-                height="32"
-                className={`object-contain rounded-xl transition-all ${isExpanded ? "w-8 h-8" : "w-7 h-7"
-                  }`}
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-            </div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            {!isExpanded && isDesktop ? (
+              <button
+                type="button"
+                onClick={onToggle}
+                title="Buka Sidebar"
+                aria-label="Buka Sidebar"
+                className="flex items-center justify-center w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}logos.webp`}
+                  alt="Dashboard Management Inventory"
+                  width="32"
+                  height="32"
+                  className="w-7 h-7 object-contain rounded-xl"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              </button>
+            ) : (
+              <div className="flex items-center justify-center flex-shrink-0 bg-transparent w-8 h-8">
+                <img
+                  src={`${import.meta.env.BASE_URL}logos.webp`}
+                  alt="Dashboard Management Inventory"
+                  width="32"
+                  height="32"
+                  className="w-8 h-8 object-contain rounded-xl"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              </div>
+            )}
 
             {isExpanded && (
               <div className="overflow-hidden leading-tight animate-fade-in">
                 <div className="font-bold text-[11px] sm:text-[12px] text-slate-800 dark:text-[#F8FAFC] truncate tracking-tight">
-                  PT Adiprima Suraprinta
+                  Inventory Portal
                 </div>
                 <div className="text-[9px] text-slate-500 dark:text-[#94A3B8] truncate">
-                  Inventory Dashboard
+                  Warehouse Analytics
                 </div>
               </div>
             )}
           </div>
+
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={onToggle}
+              title="Tutup Sidebar"
+              aria-label="Tutup Sidebar"
+              className="flex items-center justify-center w-7 h-7 rounded-lg
+                border border-slate-200 dark:border-[#334155]
+                bg-slate-50 dark:bg-slate-800/70
+                hover:bg-slate-100 dark:hover:bg-slate-700
+                text-slate-600 dark:text-[#94A3B8] hover:text-brand-blue dark:hover:text-brand-blue-dark
+                transition-all flex-shrink-0 cursor-pointer"
+            >
+              <PanelLeftClose size={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
+
+        {/* ── Profil Akun di Bawah Logo ── */}
+        {user && (
+          <div className="flex-shrink-0 border-b border-slate-200 dark:border-[#334155] p-2.5 bg-slate-50/50 dark:bg-[#12181F]/40">
+            {isExpanded ? (
+              <div className="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200/80 dark:border-[#334155]/80 shadow-xs">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                  <UserIcon size={15} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-bold text-[11px] text-slate-800 dark:text-[#F8FAFC] truncate">
+                      {user.nama || user.nomorID}
+                    </p>
+                    <span className="text-[9px] px-1.5 py-0.2 rounded-md font-extrabold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex-shrink-0">
+                      {user.kodeDepartemen || "Staff"}
+                    </span>
+                  </div>
+                  <p className="text-[9px] text-slate-400 dark:text-slate-500 truncate">
+                    ID: {user.nomorID}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div
+                title={`${user.nama || user.nomorID} (${user.kodeDepartemen || "Staff"}) · ID: ${user.nomorID}`}
+                className="flex items-center justify-center"
+              >
+                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/60">
+                  <UserIcon size={16} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── Navigation Menu ── */}
         <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto custom-scrollbar">
@@ -226,7 +284,7 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                       <div>
                         <p className="text-[11px] font-bold leading-tight">Under Maintenance</p>
                         <p className="text-[10px] mt-0.5 leading-snug opacity-90 text-amber-700 dark:text-amber-300">
-                          Halaman sedang maintenance untuk role PPIC.
+                          Halaman sedang dalam masa pemeliharaan (maintenance).
                         </p>
                       </div>
                     </div>
@@ -236,6 +294,21 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
             );
           })}
         </nav>
+
+        {/* ── Tombol Logout di Bawah Sidebar ── */}
+        <div className="flex-shrink-0 border-t border-slate-200 dark:border-[#334155] p-2.5 bg-slate-50/50 dark:bg-[#12181F]/40">
+          <button
+            type="button"
+            onClick={logout}
+            title="Keluar (Logout)"
+            aria-label="Keluar (Logout)"
+            className={`w-full flex items-center justify-center gap-2 rounded-xl font-semibold text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900/80 transition-all cursor-pointer shadow-xs active:scale-[0.99] ${isExpanded ? "py-2 px-3" : "py-2 px-0"
+              }`}
+          >
+            <LogOut size={14} />
+            {isExpanded && <span>Keluar (Logout)</span>}
+          </button>
+        </div>
       </aside>
     </>
   );

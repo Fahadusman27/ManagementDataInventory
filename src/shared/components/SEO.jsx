@@ -7,11 +7,11 @@ import React, { useEffect } from "react";
  */
 export default function SEO({
   title,
-  description = "Sistem Informasi Manajemen Inventaris Pergudangan PPIC PT Adiprima Suraprinta. Monitoring stok roll, sheeter, dan material pabrik secara real-time.",
+  description = "Sistem Informasi Manajemen Inventaris Pergudangan. Monitoring stok roll, sheeter, dan material secara real-time.",
 }) {
   const fullTitle = title
-    ? `${title} · PT Adiprima Suraprinta`
-    : "PT Adiprima Suraprinta · PPIC Inventory Dashboard";
+    ? `${title} · Dashboard Management Inventory`
+    : "Dashboard Management Inventory · Inventory System";
 
   useEffect(() => {
     // 1. Update Title Dokumen

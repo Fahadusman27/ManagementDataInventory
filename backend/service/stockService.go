@@ -7,9 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"backend/config"
 	"backend/model"
 	"backend/pkg/cache"
+	"backend/pkg/conv"
+	"backend/pkg/logger"
 	"backend/repository"
 )
 
@@ -21,6 +22,7 @@ type flightCall struct {
 
 type StockService interface {
 	GetStockByType(ctx context.Context, tipe, startDate, endDate string, force bool) (*model.StockResult, bool, error)
+	BuildStockDashboard(ctx context.Context, tipe, startDate, endDate string, force, expiredOnly bool) (*model.StockDashboardResponse, bool, error)
 	GetStockBarang(ctx context.Context, dariTanggal, sampaiTanggal time.Time, tipe string, force bool) ([]model.StockBarang, bool, error)
 	GetWarehouseCapacity(ctx context.Context, tipe string) float64
 	ClearCache()
@@ -74,7 +76,7 @@ func (s *stockService) GetStockByType(ctx context.Context, tipe, startDate, endD
 	execCtx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 
-	config.LogInfo("📊 Mengambil data inventaris via Stored Procedure: Tipe=%s, Range=%s s/d %s", tipe, startDate, endDate)
+	logger.LogInfo("📊 Mengambil data inventaris via Stored Procedure: Tipe=%s, Range=%s s/d %s", tipe, startDate, endDate)
 	result, err := s.repo.GetStockByType(execCtx, tipe, startDate, endDate)
 
 	flight.val = result
@@ -173,4 +175,76 @@ func (s *stockService) GetWarehouseCapacity(ctx context.Context, tipe string) fl
 		s.cache.Set(cacheKey, capVal, 10*time.Minute)
 	}
 	return capVal
+}
+
+// BuildStockDashboard menjalankan aturan bisnis inventaris material (utilisasi gudang Raw Material & filter expired Chemical).
+func (s *stockService) BuildStockDashboard(ctx context.Context, tipe, startDate, endDate string, force, expiredOnly bool) (*model.StockDashboardResponse, bool, error) {
+	result, fromCache, err := s.GetStockByType(ctx, tipe, startDate, endDate, force)
+	if err != nil {
+		return nil, false, err
+	}
+
+	var warehouseUtil map[string]interface{}
+	if tipe == "B" {
+		rmCap := s.GetWarehouseCapacity(ctx, "B")
+		if rmCap <= 0 {
+			rmCap = 24500.0
+		}
+		var totalEndStockTon float64
+		for _, row := range result.Data {
+			if v, ok := row["EndStock_Unit"]; ok && v != nil {
+				totalEndStockTon += conv.ToFloat(v)
+			} else if v, ok := row["EndStock"]; ok && v != nil {
+				totalEndStockTon += conv.ToFloat(v)
+			}
+		}
+		utilPct := 0.0
+		if rmCap > 0 {
+			utilPct = (totalEndStockTon / rmCap) * 100.0
+		}
+		warehouseUtil = map[string]interface{}{
+			"tipe":           "B",
+			"category":       "Raw Material",
+			"maxCapacityTon": rmCap,
+			"totalEndStock":  totalEndStockTon,
+			"utilizationPct": utilPct,
+			"status":         classifyWarehouseStatus(utilPct),
+		}
+	}
+
+	var expiredItems []map[string]interface{}
+	if tipe == "K" {
+		for _, row := range result.Data {
+			st := strings.ToLower(conv.ToString(row["ExpiredStatus"]))
+			sisa := conv.ToFloat(row["SisaHari"])
+			if strings.Contains(st, "expired") || (sisa <= 0 && row["SisaHari"] != nil) {
+				expiredItems = append(expiredItems, row)
+			}
+		}
+	}
+
+	responseData := result.Data
+	if expiredOnly && tipe == "K" {
+		responseData = expiredItems
+	}
+
+	resp := &model.StockDashboardResponse{
+		Status:            "success",
+		Type:              result.Type,
+		CategoryName:      result.CategoryName,
+		StartDate:         result.StartDate,
+		EndDate:           result.EndDate,
+		Total:             len(responseData),
+		Columns:           result.Columns,
+		Data:              responseData,
+		OverOneYearAlerts: result.OverOneYearAlerts,
+		WarehouseUtil:     warehouseUtil,
+	}
+	if tipe == "K" {
+		cnt := len(expiredItems)
+		resp.ExpiredCount = &cnt
+		resp.ExpiredItems = expiredItems
+	}
+
+	return resp, fromCache, nil
 }

@@ -3,7 +3,7 @@ import StockBarangPage from "./StockBarangPage";
 export default function ChemicalPage() {
   return (
     <StockBarangPage
-      title="Chemical"
+      title="Bahan Penunjang"
       tipe="K"
       defaultUnit="ton"
       showTop5={true}

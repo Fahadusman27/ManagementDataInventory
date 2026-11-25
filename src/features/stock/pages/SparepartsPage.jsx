@@ -3,7 +3,7 @@ import StockBarangPage from "./StockBarangPage";
 export default function SparepartsPage() {
   return (
     <StockBarangPage
-      title="Spare Part"
+      title="Suku Cadang"
       tipe="S"
       defaultUnit="unit"
       showTop5={false}

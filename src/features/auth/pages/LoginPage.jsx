@@ -11,22 +11,20 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../../../shared/context/AuthContext";
-import localBg from "../../../assets/login-bg.webp";
 
 /**
  * Modern Retail & Warehouse Inventory Login Page
  * 
  * Spesifikasi Autentikasi:
  * - Login hanya memerlukan Nomor ID dan Password.
- * - Sistem backend secara otomatis memverifikasi departemen akun dari database (adi_persons.dbo.karyawan).
- * - Hanya akun dengan Kode Departemen 'PPIC' yang diizinkan masuk ke dashboard.
- * - Akun selain PPIC akan ditolak dengan pesan error yang jelas.
+ * - Sistem backend memverifikasi kredensial dan otorisasi akses akun secara otomatis.
+ * - Akun tanpa hak akses yang sesuai akan ditolak dengan pesan error yang jelas.
  */
 export default function LoginPage({
   onLogin,
   onBackToDashboard,
   backgroundImage,
-  companyName = "PT Adiprima Suraprinta",
+  companyName = "Dashboard Management Inventory",
   systemName = "Warehouse & Inventory System",
 }) {
   const auth = useAuth();
@@ -44,7 +42,7 @@ export default function LoginPage({
     }
   }, [auth?.sessionExpiredMessage]);
 
-  const bgUrl = backgroundImage || localBg || `${import.meta.env.BASE_URL}login-bg.webp`;
+  const bgUrl = backgroundImage || `${import.meta.env.BASE_URL}login.webp`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -134,8 +132,8 @@ export default function LoginPage({
           {/* Logo Tanpa Background Warna */}
           <div className="w-12 h-12 p-0.5 flex items-center justify-center mb-3 bg-transparent">
             <img
-              src={`${import.meta.env.BASE_URL}logo.webp`}
-              alt="PT Adiprima Suraprinta"
+              src={`${import.meta.env.BASE_URL}logos.webp`}
+              alt="Dashboard Management Inventory"
               width="48"
               height="48"
               className="w-full h-full object-contain rounded-xl"

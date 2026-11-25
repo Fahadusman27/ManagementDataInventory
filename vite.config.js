@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig(({ mode }) => {
   // Muat environment variable dari file .env di root project
   const env = loadEnv(mode, process.cwd(), '')
-  const backendTarget = env.VITE_API_BASE_URL || env.VITE_BACKEND_URL || 'http://202.148.25.180:9988'
+  const backendTarget = env.VITE_API_BASE_URL || env.VITE_BACKEND_URL || 'http://localhost:9988'
 
   return {
     plugins: [
@@ -28,6 +28,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    base: './',
+    base: '/',
   }
 })

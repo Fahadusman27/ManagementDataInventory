@@ -18,9 +18,11 @@ function fmtDisplay(iso) {
 }
 
 export default function Topbar({ pageTitle, pageSubtitle, onToggleSidebar, sidebarOpen }) {
-  const { startDate, endDate } = useDateRange();
+  const { baseRange } = useDateRange();
 
-  const dateRangeText = startDate && endDate ? `${fmtDisplay(startDate)} – ${fmtDisplay(endDate)}` : "";
+  const dateRangeText = baseRange?.startDate && baseRange?.endDate
+    ? `${fmtDisplay(baseRange.startDate)} – ${fmtDisplay(baseRange.endDate)}`
+    : "";
   const fullSubtitle = [pageSubtitle, dateRangeText].filter(Boolean).join(" · ");
 
   return (

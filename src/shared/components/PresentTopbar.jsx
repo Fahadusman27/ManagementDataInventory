@@ -18,8 +18,10 @@ function fmtDisplay(iso) {
 }
 
 export default function PresentTopbar({ title, subtitle, onClose }) {
-  const { startDate, endDate } = useDateRange();
-  const dateRangeText = startDate && endDate ? `${fmtDisplay(startDate)} – ${fmtDisplay(endDate)}` : "";
+  const { baseRange } = useDateRange();
+  const dateRangeText = baseRange?.startDate && baseRange?.endDate
+    ? `${fmtDisplay(baseRange.startDate)} – ${fmtDisplay(baseRange.endDate)}`
+    : "";
   const fullSubtitle = [subtitle, dateRangeText].filter(Boolean).join(" · ");
 
   return (

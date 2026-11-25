@@ -1,5 +1,5 @@
 # 📦 Adiprima - One: Warehouse & Inventory Dashboard System
-> **PT Adiprima Suraprinta — Executive & Operational Real-Time Inventory Analytics**
+> **Dashboard Management Inventory — Executive & Operational Real-Time Inventory Analytics**
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 🏢 Tentang Proyek
 
-**Adiprima - One** adalah platform dashboard dan analitik inventaris pergudangan modern yang dikembangkan khusus untuk **PT Adiprima Suraprinta**. Platform ini menyediakan visibilitas menyeluruh (*end-to-end visibility*) terhadap arus pergerakan barang, posisi stok *real-time*, rekap mutasi harian, hingga analisis komparasi gramatur dan ukuran untuk berbagai kategori produk kertas dan bahan manufaktur.
+**Adiprima - One** adalah platform dashboard dan analitik inventaris pergudangan modern yang dikembangkan khusus untuk **Dashboard Management Inventory**. Platform ini menyediakan visibilitas menyeluruh (*end-to-end visibility*) terhadap arus pergerakan barang, posisi stok *real-time*, rekap mutasi harian, hingga analisis komparasi gramatur dan ukuran untuk berbagai kategori produk kertas dan bahan manufaktur.
 
 Sistem ini memadukan **Frontend berbasis React 19 + Vite** dengan antarmuka dinamis berkecepatan tinggi, serta **Backend berbasis Go (Golang) + Microsoft SQL Server** yang dilengkapi dengan mekanisme *In-Memory Caching* dan *Background Cache Pre-Warmer* untuk memastikan *response time* data di bawah 10 milidetik.
 
@@ -327,7 +327,7 @@ dashboard/
 ├── public/
 │   ├── .htaccess
 │   ├── favicon.svg
-│   └── logo.webp
+│   └── logos.webp
 ├── backend/
 │   ├── .env.example
 │   ├── go.mod
@@ -379,7 +379,7 @@ dashboard/
     ├── index.css
     ├── main.jsx
     ├── assets/
-    │   └── login-bg.webp
+    │   └── login.webp
     ├── features/
     │   ├── auth/
     │   │   ├── pages/
@@ -461,8 +461,8 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 
 ### 2. Direktori Public
 
-#### `public/logo.webp`
-- **Isi**: File gambar logo resmi PT Adiprima Suraprinta.
+#### `public/logos.webp`
+- **Isi**: File gambar logo resmi Dashboard Management Inventory.
 - **Fungsi**: Ditampilkan pada header sidebar, kartu login, dan header mode presentasi sebagai identitas resmi perusahaan.
 
 #### `public/favicon.svg`
@@ -489,7 +489,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 - **Isi**: Konfigurasi Tailwind CSS v4 (`@import "tailwindcss";`), custom color tokens (`--color-brand-blue`, `--color-brand-green`, dll.), font Inter dari Google Fonts, custom scrollbar styling, dan utility keyframe animasi (`animate-fade-in`).
 - **Fungsi**: Dasar desain visual (*Design System Tokens*) dan styling global di seluruh antarmuka web.
 
-#### `src/assets/login-bg.webp`
+#### `src/assets/login.webp`
 - **Isi**: Aset grafis berformat WebP beresolusi tinggi bertema gudang dan logistik modern.
 - **Fungsi**: Gambar latar belakang estetik dengan efek blur dan overlay gelap pada halaman login.
 
@@ -688,4 +688,4 @@ Semua endpoint API disajikan melalui port `:8080` (di-proxy oleh Vite melalui `/
 ---
 
 ## 📄 Lisensi & Hak Cipta
-Hak Cipta © 2026 **PT Adiprima Suraprinta**. Seluruh hak cipta dilindungi undang-undang. Sistem ini dikembangkan untuk kebutuhan internal manajemen pergudangan dan inventaris perusahaan.
+Hak Cipta © 2026 **Dashboard Management Inventory**. Seluruh hak cipta dilindungi undang-undang. Sistem ini dikembangkan untuk kebutuhan internal manajemen pergudangan dan inventaris perusahaan.

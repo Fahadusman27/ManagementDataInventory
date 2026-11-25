@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"backend/config"
 	"backend/pkg/cache"
+	"backend/pkg/logger"
 )
 
 type DashboardService interface {
@@ -70,7 +70,7 @@ func (s *dashboardService) StartCacheWarmer(refreshInterval time.Duration) {
 
 func (s *dashboardService) warmDefaultCaches() {
 	start, end := s.GetDefaultDateRange()
-	config.LogInfo("🔥 [Cache Warmer] Memulai pre-warming cache default (%s s/d %s)...",
+	logger.LogInfo("🔥 [Cache Warmer] Memulai pre-warming cache default (%s s/d %s)...",
 		start.Format("2006-01-02"), end.Format("2006-01-02"))
 
 	var wg sync.WaitGroup
@@ -81,9 +81,9 @@ func (s *dashboardService) warmDefaultCaches() {
 		t0 := time.Now()
 		_, _, err := s.fgRollSvc.GetFGRoll(context.Background(), start, end, true)
 		if err != nil {
-			config.LogWarn("[Cache Warmer] Gagal pre-warm FG Roll: %v", err)
+			logger.LogWarn("[Cache Warmer] Gagal pre-warm FG Roll: %v", err)
 		} else {
-			config.LogInfo("[Cache Warmer] FG Roll siap di memori (%v)", time.Since(t0))
+			logger.LogInfo("[Cache Warmer] FG Roll siap di memori (%v)", time.Since(t0))
 		}
 	}()
 
@@ -92,9 +92,9 @@ func (s *dashboardService) warmDefaultCaches() {
 		t0 := time.Now()
 		_, _, err := s.fgSheeterSvc.GetFGSheeter(context.Background(), start, end, true)
 		if err != nil {
-			config.LogWarn("[Cache Warmer] Gagal pre-warm FG Sheeter: %v", err)
+			logger.LogWarn("[Cache Warmer] Gagal pre-warm FG Sheeter: %v", err)
 		} else {
-			config.LogInfo("[Cache Warmer] FG Sheeter siap di memori (%v)", time.Since(t0))
+			logger.LogInfo("[Cache Warmer] FG Sheeter siap di memori (%v)", time.Since(t0))
 		}
 	}()
 
@@ -103,12 +103,12 @@ func (s *dashboardService) warmDefaultCaches() {
 		t0 := time.Now()
 		_, _, err := s.stockSvc.GetStockBarang(context.Background(), start, end, "B", true)
 		if err != nil {
-			config.LogWarn("[Cache Warmer] Gagal pre-warm Stock Barang: %v", err)
+			logger.LogWarn("[Cache Warmer] Gagal pre-warm Stock Barang: %v", err)
 		} else {
-			config.LogInfo("[Cache Warmer] Stock Barang siap di memori (%v)", time.Since(t0))
+			logger.LogInfo("[Cache Warmer] Stock Barang siap di memori (%v)", time.Since(t0))
 		}
 	}()
 
 	wg.Wait()
-	config.LogInfo("🚀 [Cache Warmer] Seluruh data default sudah siap di RAM!")
+	logger.LogInfo("🚀 [Cache Warmer] Seluruh data default sudah siap di RAM!")
 }

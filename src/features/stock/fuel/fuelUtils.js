@@ -10,7 +10,7 @@ export function getFuelAgingValue(r, key, isRp = false) {
       return num(raw.Aging_3_6MonthRp ?? raw.Aging_3_6Month_Rp ?? r?.Aging_3_6MonthRp);
     }
     if (key === "Aging_Over6Month") {
-      return num(raw.Aging_Over6MonthRp ?? raw.Aging_Over6Month_Rp ?? raw.Aging_Over1YearRp ?? r?.Aging_Over6MonthRp ?? r?.Aging_Over1YearRp);
+      return num(raw.Aging_Over6MonthRp ?? raw.Aging_Over6Month_Rp ?? r?.Aging_Over6MonthRp);
     }
     if (key === "Aging_Undefined") {
       return num(raw.Aging_UndefinedRp ?? raw.Aging_Undefined_Rp ?? r?.Aging_UndefinedRp);
@@ -21,7 +21,7 @@ export function getFuelAgingValue(r, key, isRp = false) {
       return num(raw.Aging_1_2MonthRp ?? r?.Aging_1_2MonthRp) + num(raw.Aging_3_6MonthRp ?? r?.Aging_3_6MonthRp);
     }
     if (key === "Aging_Over1Year") {
-      return num(raw.Aging_Over1YearRp ?? raw.Aging_Over6MonthRp ?? r?.Aging_Over1YearRp ?? r?.Aging_Over6MonthRp);
+      return num(raw.Aging_Over1YearRp ?? raw.Aging_Over1Year_Rp ?? raw.Aging_Over1YearhRp ?? r?.Aging_Over1YearRp);
     }
     return num(raw[`${key}Rp`] ?? raw[`${key}_Rp`] ?? r?.[`${key}Rp`]);
   } else {
@@ -32,7 +32,7 @@ export function getFuelAgingValue(r, key, isRp = false) {
       return num(raw.Aging_3_6Month ?? r?.Aging_3_6Month);
     }
     if (key === "Aging_Over6Month") {
-      return num(raw.Aging_Over6Month ?? raw.Aging_Over1Year ?? r?.Aging_Over6Month ?? r?.Aging_Over1Year);
+      return num(raw.Aging_Over6Month ?? r?.Aging_Over6Month);
     }
     if (key === "Aging_Undefined") {
       return num(raw.Aging_Undefined ?? r?.Aging_Undefined);
@@ -43,7 +43,7 @@ export function getFuelAgingValue(r, key, isRp = false) {
       return num(raw.Aging_1_2Month ?? r?.Aging_1_2Month) + num(raw.Aging_3_6Month ?? r?.Aging_3_6Month);
     }
     if (key === "Aging_Over1Year") {
-      return num(raw.Aging_Over1Year ?? raw.Aging_Over6Month ?? r?.Aging_Over1Year ?? r?.Aging_Over6Month);
+      return num(raw.Aging_Over1Year ?? r?.Aging_Over1Year);
     }
     return num(raw[key] ?? r?.[key]);
   }

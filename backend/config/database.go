@@ -4,22 +4,36 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"net"
+	"net/url"
+	"strings"
 	"time"
 
 	_ "github.com/denisenkom/go-mssqldb"
 )
 
-// InitDB menginisialisasi connection pool SQL Server dengan parameter optimasi
+// InitDB menginisialisasi connection pool SQL Server dengan parameter optimasi dan encoding DSN aman
 func InitDB(cfg *Config) (*sql.DB, error) {
-	dsn := fmt.Sprintf("sqlserver://%s:%s@%s:%s?database=%s&encrypt=disable",
-		cfg.DBUser,
-		cfg.DBPass,
-		cfg.DBHost,
-		cfg.DBPort,
-		cfg.DBName,
-	)
+	encrypt := strings.TrimSpace(cfg.DBEncrypt)
+	if encrypt == "" {
+		encrypt = "true"
+	}
 
-	db, err := sql.Open("sqlserver", dsn)
+	q := url.Values{}
+	q.Set("database", cfg.DBName)
+	q.Set("encrypt", encrypt)
+	if strings.EqualFold(strings.TrimSpace(cfg.DBTrustServerCertificate), "true") {
+		q.Set("TrustServerCertificate", "true")
+	}
+
+	dsnURL := &url.URL{
+		Scheme:   "sqlserver",
+		User:     url.UserPassword(cfg.DBUser, cfg.DBPass),
+		Host:     net.JoinHostPort(cfg.DBHost, cfg.DBPort),
+		RawQuery: q.Encode(),
+	}
+
+	db, err := sql.Open("sqlserver", dsnURL.String())
 	if err != nil {
 		return nil, fmt.Errorf("gagal membuka koneksi SQL Server: %w", err)
 	}

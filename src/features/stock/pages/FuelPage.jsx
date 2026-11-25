@@ -3,7 +3,7 @@ import StockBarangPage from "./StockBarangPage";
 export default function FuelPage() {
   return (
     <StockBarangPage
-      title="Fuel"
+      title="Energi & BBM"
       tipe="R"
       defaultUnit="ton"
       showTop5={true}

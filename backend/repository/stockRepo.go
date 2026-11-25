@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"backend/model"
+	"backend/pkg/conv"
 )
 
 // Mutex untuk memastikan eksekusi dbo.P_StockBarang terisolasi secara konkurensi (request queue).
@@ -41,7 +41,7 @@ func (r *stockRepository) GetStockByType(ctx context.Context, tipe, startDate, e
 	spStockBarangMutex.Lock()
 	defer spStockBarangMutex.Unlock()
 
-	query := `EXEC dbo.P_StockBarang @@DariTanggal = @p1, @@SampaiTanggal = @p2, @@Tipe = @p3, @@Display = 'Web'`
+	query := `EXEC dbo.P_StockBarang @DariTanggal = @p1, @SampaiTanggal = @p2, @Tipe = @p3, @Display = 'Web'`
 	rows, err := r.db.QueryContext(ctx, query,
 		sql.Named("p1", startDate),
 		sql.Named("p2", endDate),
@@ -104,61 +104,61 @@ func (r *stockRepository) GetStockBarang(ctx context.Context, dariTanggal, sampa
 		var s model.StockBarang
 
 		if v, ok := row["ItemID"]; ok && v != nil {
-			s.ItemID = sql.NullString{String: toStr(v), Valid: true}
+			s.ItemID = sql.NullString{String: conv.ToString(v), Valid: true}
 		} else if v, ok := row["KdBrg"]; ok && v != nil {
-			s.ItemID = sql.NullString{String: toStr(v), Valid: true}
+			s.ItemID = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 
 		if v, ok := row["Nama"]; ok && v != nil {
-			s.Nama = sql.NullString{String: toStr(v), Valid: true}
+			s.Nama = sql.NullString{String: conv.ToString(v), Valid: true}
 		} else if v, ok := row["NmBrg"]; ok && v != nil {
-			s.Nama = sql.NullString{String: toStr(v), Valid: true}
+			s.Nama = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 
 		if v, ok := row["Tipe"]; ok && v != nil {
-			s.Tipe = sql.NullString{String: toStr(v), Valid: true}
+			s.Tipe = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 		if v, ok := row["GroupPPIC"]; ok && v != nil {
-			s.GroupPPIC = sql.NullString{String: toStr(v), Valid: true}
+			s.GroupPPIC = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 		if v, ok := row["DeptID_SPPB"]; ok && v != nil {
-			s.DeptID_SPPB = sql.NullString{String: toStr(v), Valid: true}
+			s.DeptID_SPPB = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 		if v, ok := row["DeptID_SPI"]; ok && v != nil {
-			s.DeptID_SPI = sql.NullString{String: toStr(v), Valid: true}
+			s.DeptID_SPI = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 
 		if v, ok := row["Unit"]; ok && v != nil {
-			s.Unit = sql.NullFloat64{Float64: toFloat(v), Valid: true}
+			s.Unit = sql.NullFloat64{Float64: conv.ToFloat(v), Valid: true}
 		} else if v, ok := row["AkhirUnit"]; ok && v != nil {
-			s.Unit = sql.NullFloat64{Float64: toFloat(v), Valid: true}
+			s.Unit = sql.NullFloat64{Float64: conv.ToFloat(v), Valid: true}
 		} else if v, ok := row["SaldoAkhir"]; ok && v != nil {
-			s.Unit = sql.NullFloat64{Float64: toFloat(v), Valid: true}
+			s.Unit = sql.NullFloat64{Float64: conv.ToFloat(v), Valid: true}
 		}
 
 		if v, ok := row["Rupiah"]; ok && v != nil {
-			s.Rupiah = sql.NullFloat64{Float64: toFloat(v), Valid: true}
+			s.Rupiah = sql.NullFloat64{Float64: conv.ToFloat(v), Valid: true}
 		} else if v, ok := row["AkhirRupiah"]; ok && v != nil {
-			s.Rupiah = sql.NullFloat64{Float64: toFloat(v), Valid: true}
+			s.Rupiah = sql.NullFloat64{Float64: conv.ToFloat(v), Valid: true}
 		}
 
 		if v, ok := row["UsiaStock"]; ok && v != nil {
-			s.UsiaStock = sql.NullString{String: toStr(v), Valid: true}
+			s.UsiaStock = sql.NullString{String: conv.ToString(v), Valid: true}
 		} else if v, ok := row["Aging"]; ok && v != nil {
-			s.UsiaStock = sql.NullString{String: toStr(v), Valid: true}
+			s.UsiaStock = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 
 		if v, ok := row["DeptPemakai"]; ok && v != nil {
-			s.DeptPemakai = sql.NullString{String: toStr(v), Valid: true}
+			s.DeptPemakai = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 		if v, ok := row["SubDeptPemakai"]; ok && v != nil {
-			s.SubDeptPemakai = sql.NullString{String: toStr(v), Valid: true}
+			s.SubDeptPemakai = sql.NullString{String: conv.ToString(v), Valid: true}
 		}
 
 		if v, ok := row["Tanggal"]; ok && v != nil {
 			if t, ok := v.(time.Time); ok {
 				s.Tanggal = sql.NullTime{Time: t, Valid: true}
-			} else if t, err := time.Parse("2006-01-02", toStr(v)); err == nil {
+			} else if t, err := time.Parse("2006-01-02", conv.ToString(v)); err == nil {
 				s.Tanggal = sql.NullTime{Time: t, Valid: true}
 			}
 		}
@@ -223,83 +223,8 @@ func scanRowsToMaps(rows *sql.Rows) ([]map[string]interface{}, []string, error) 
 	return records, cols, nil
 }
 
-func toFloat(val interface{}) float64 {
-	if val == nil {
-		return 0
-	}
-	switch v := val.(type) {
-	case float64:
-		return v
-	case float32:
-		return float64(v)
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case []byte:
-		f, _ := strconv.ParseFloat(string(v), 64)
-		return f
-	case string:
-		f, _ := strconv.ParseFloat(v, 64)
-		return f
-	default:
-		f, _ := strconv.ParseFloat(fmt.Sprint(v), 64)
-		return f
-	}
-}
-
-func toStr(val interface{}) string {
-	if val == nil {
-		return ""
-	}
-	switch v := val.(type) {
-	case []byte:
-		return string(v)
-	default:
-		return fmt.Sprint(v)
-	}
-}
-
 // GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
 func (r *stockRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
-	targetType := strings.TrimSpace(tipe)
-	if targetType == "" {
-		targetType = "B"
-	}
-
-	query := `SELECT ISNULL(SUM(Kapasitas), 0) FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-	var raw interface{}
-	err := r.db.QueryRowContext(ctx, query, sql.Named("p1", targetType)).Scan(&raw)
-	if err != nil {
-		// Fallback tanpa skema dbo jika tabel berada pada skema selain dbo
-		fallbackQuery := `SELECT ISNULL(SUM(Kapasitas), 0) FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, sql.Named("p1", targetType)).Scan(&raw)
-		if errFallback != nil {
-			return 0, err
-		}
-	}
-
-	switch v := raw.(type) {
-	case float64:
-		return v, nil
-	case float32:
-		return float64(v), nil
-	case int64:
-		return float64(v), nil
-	case int32:
-		return float64(v), nil
-	case int:
-		return float64(v), nil
-	case []byte:
-		var f float64
-		fmt.Sscanf(string(v), "%f", &f)
-		return f, nil
-	case string:
-		var f float64
-		fmt.Sscanf(v, "%f", &f)
-		return f, nil
-	default:
-		return 0, fmt.Errorf("tipe tidak dikenal untuk Kapasitas: %T", raw)
-	}
+	return queryWarehouseCapacity(ctx, r.db, tipe, "B")
 }
 

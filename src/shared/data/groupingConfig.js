@@ -113,15 +113,23 @@ export const GROUPING_MAP = {
 
   // Berdasarkan slug halaman
   "raw-material": RAW_MATERIAL_GROUPS,
+  "bahan-baku": RAW_MATERIAL_GROUPS,
   "chemical": CHEMICAL_GROUPS,
+  "bahan-penunjang": CHEMICAL_GROUPS,
   "fuel": FUEL_GROUPS,
+  "energi-bbm": FUEL_GROUPS,
   "finishing-material": FINISHING_MATERIAL_GROUPS,
+  "material-kemas": FINISHING_MATERIAL_GROUPS,
 
   // Berdasarkan Title
   "Raw Material": RAW_MATERIAL_GROUPS,
+  "Bahan Baku": RAW_MATERIAL_GROUPS,
   "Chemical": CHEMICAL_GROUPS,
+  "Bahan Penunjang": CHEMICAL_GROUPS,
   "Fuel": FUEL_GROUPS,
+  "Energi & BBM": FUEL_GROUPS,
   "Finishing Material": FINISHING_MATERIAL_GROUPS,
+  "Material Kemas": FINISHING_MATERIAL_GROUPS,
 };
 
 /**

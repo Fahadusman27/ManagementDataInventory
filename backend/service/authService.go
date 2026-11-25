@@ -2,18 +2,20 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"backend/config"
 	"backend/model"
+	"backend/pkg/logger"
+	"backend/pkg/token"
 	"backend/repository"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthService interface {
-	Login(ctx context.Context, req model.LoginRequest) (*model.LoginResponse, int, error)
+	Login(ctx context.Context, req model.LoginRequest) (*model.AuthLoginResult, error)
 }
 
 type authService struct {
@@ -28,31 +30,22 @@ func NewAuthService(userRepo repository.UserRepository, jwtSecret string) AuthSe
 	}
 }
 
-func (s *authService) Login(ctx context.Context, req model.LoginRequest) (*model.LoginResponse, int, error) {
+func (s *authService) Login(ctx context.Context, req model.LoginRequest) (*model.AuthLoginResult, error) {
 	nomorID := strings.TrimSpace(req.NomorID)
 	password := strings.TrimSpace(req.Password)
 
 	if nomorID == "" || password == "" {
-		return &model.LoginResponse{
-			Status:  "error",
-			Message: "Nomor ID dan Password wajib diisi.",
-		}, 400, errors.New("nomor ID dan Password wajib diisi")
+		return nil, NewDomainError(ErrValidation, "Nomor ID dan Password wajib diisi.", nil)
 	}
 
-	user, err := s.userRepo.FindByCredentials(ctx, nomorID, password)
+	user, err := s.userRepo.FindByNomorID(ctx, nomorID)
 	if err != nil {
-		config.LogError("Database error saat autentikasi: %v", err)
-		return &model.LoginResponse{
-			Status:  "error",
-			Message: "Terjadi kesalahan pada server database.",
-		}, 500, err
+		logger.LogError("Database error saat autentikasi: %v", err)
+		return nil, NewDomainError(ErrInternal, "Terjadi kesalahan pada server database.", err)
 	}
 
-	if user == nil {
-		return &model.LoginResponse{
-			Status:  "error",
-			Message: "Nomor ID atau Password salah.",
-		}, 401, errors.New("kredensial tidak valid")
+	if user == nil || !verifyPasswordHash(user.PasswordHash, password) {
+		return nil, NewDomainError(ErrInvalidCredentials, "Nomor ID atau Password salah.", nil)
 	}
 
 	userDept := strings.ToUpper(strings.TrimSpace(user.KodeDepartemen))
@@ -63,32 +56,45 @@ func (s *authService) Login(ctx context.Context, req model.LoginRequest) (*model
 		if deptDisplay == "" {
 			deptDisplay = "Non-PPIC / Belum Ditentukan"
 		}
-		return &model.LoginResponse{
-			Status:  "error",
-			Message: fmt.Sprintf("Akses Ditolak: Akun Anda terdaftar di departemen '%s'. Hanya personil departemen PPIC yang diizinkan mengakses dashboard ini.", deptDisplay),
-		}, 403, errors.New("bukan departemen PPIC")
+		return nil, NewDomainError(
+			ErrForbiddenDepartment,
+			fmt.Sprintf("Akses Ditolak: Akun Anda terdaftar di departemen '%s'. Hanya personil departemen PPIC yang diizinkan mengakses dashboard ini.", deptDisplay),
+			nil,
+		)
 	}
 
 	// Generate JWT Token (berlaku 24 jam)
-	token, err := config.GenerateToken(s.jwtSecret, config.TokenClaims{
+	jwtToken, err := token.GenerateToken(s.jwtSecret, token.Claims{
 		NomorID:    user.NomorID,
 		Nama:       user.Nama,
 		Departemen: userDept,
 		ExpiresAt:  time.Now().Add(24 * time.Hour).Unix(),
 	})
-	if err != nil {
-		config.LogWarn("Gagal generate token: %v", err)
+	if err != nil || jwtToken == "" {
+		logger.LogError("Gagal generate token: %v", err)
+		return nil, NewDomainError(ErrInternal, "Gagal membuat sesi autentikasi.", err)
 	}
 
-	config.LogInfo("✅ Login berhasil: %s (%s) - Dept: %s", user.Nama, user.NomorID, userDept)
-	return &model.LoginResponse{
-		Status:  "success",
+	logger.LogInfo("✅ Login berhasil: %s (%s) - Dept: %s", user.Nama, user.NomorID, userDept)
+	return &model.AuthLoginResult{
 		Message: fmt.Sprintf("Login berhasil! Selamat datang, %s", user.Nama),
-		Data: &model.UserData{
+		User: model.UserData{
 			NomorID:        user.NomorID,
 			Nama:           user.Nama,
 			KodeDepartemen: userDept,
 		},
-		Token: token,
-	}, 200, nil
+		Token: jwtToken,
+	}, nil
+}
+
+func verifyPasswordHash(storedHash, plainPassword string) bool {
+	hash := strings.TrimSpace(storedHash)
+	if hash == "" || plainPassword == "" {
+		return false
+	}
+	// Normalisasi prefix PHP/legacy $2y$ ke $2a$ agar kompatibel dengan x/crypto/bcrypt
+	if strings.HasPrefix(hash, "$2y$") {
+		hash = "$2a$" + hash[4:]
+	}
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plainPassword)) == nil
 }

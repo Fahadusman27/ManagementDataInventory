@@ -5,6 +5,7 @@ type User struct {
 	NomorID        string `json:"nomorID"`
 	Nama           string `json:"nama"`
 	KodeDepartemen string `json:"kodeDepartemen"`
+	PasswordHash   string `json:"-"`
 }
 
 // LoginRequest payload request dari form login frontend
@@ -22,10 +23,21 @@ type UserData struct {
 	KodeDepartemen string `json:"kodeDepartemen"`
 }
 
-// LoginResponse format standar response login
+// LoginResponse format standar response JSON login (tanpa data dan token)
 type LoginResponse struct {
-	Status  string    `json:"status"`
-	Message string    `json:"message"`
-	Data    *UserData `json:"data,omitempty"`
-	Token   string    `json:"token,omitempty"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+}
+
+// AuthLoginResult hasil domain dari proses autentikasi login di layer service
+type AuthLoginResult struct {
+	Message string
+	User    UserData
+	Token   string
+}
+
+// SessionCookiePayload isi payload terenkripsi di dalam HttpOnly cookie sesi pengguna
+type SessionCookiePayload struct {
+	Token string   `json:"token"`
+	Data  UserData `json:"data"`
 }

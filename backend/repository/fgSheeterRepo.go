@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strings"
 	"time"
 
@@ -24,7 +23,7 @@ func NewFGSheeterRepository(db *sql.DB) FGSheeterRepository {
 }
 
 func (r *fgSheeterRepository) GetInventoryFGSheeter(ctx context.Context, dariTanggal, sampaiTanggal time.Time) ([]model.InventoryFGSheeter, error) {
-	query := `EXEC dbo.P_InventoryFG_Sheeter @@DariTanggal = @p1, @@SampaiTanggal = @p2, @@Display = 'Web'`
+	query := `EXEC dbo.P_InventoryFG_Sheeter @DariTanggal = @p1, @SampaiTanggal = @p2, @Display = 'Web'`
 
 	rows, err := r.db.QueryContext(ctx, query,
 		sql.Named("p1", dariTanggal.Format("2006-01-02")),
@@ -164,43 +163,5 @@ func (r *fgSheeterRepository) GetInventoryFGSheeter(ctx context.Context, dariTan
 
 // GetWarehouseCapacity mengambil kapasitas gudang dari tabel t_WRHCapacity berdasarkan Tipe
 func (r *fgSheeterRepository) GetWarehouseCapacity(ctx context.Context, tipe string) (float64, error) {
-	targetType := strings.TrimSpace(tipe)
-	if targetType == "" {
-		targetType = "FG Sheeter"
-	}
-
-	query := `SELECT ISNULL(SUM(Kapasitas), 0) FROM dbo.t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-	var raw interface{}
-	err := r.db.QueryRowContext(ctx, query, sql.Named("p1", targetType)).Scan(&raw)
-	if err != nil {
-		// Fallback tanpa skema dbo jika tabel berada pada skema selain dbo
-		fallbackQuery := `SELECT ISNULL(SUM(Kapasitas), 0) FROM t_WRHCapacity WHERE RTRIM(LTRIM(Tipe)) = @p1`
-		errFallback := r.db.QueryRowContext(ctx, fallbackQuery, sql.Named("p1", targetType)).Scan(&raw)
-		if errFallback != nil {
-			return 0, err
-		}
-	}
-
-	switch v := raw.(type) {
-	case float64:
-		return v, nil
-	case float32:
-		return float64(v), nil
-	case int64:
-		return float64(v), nil
-	case int32:
-		return float64(v), nil
-	case int:
-		return float64(v), nil
-	case []byte:
-		var f float64
-		fmt.Sscanf(string(v), "%f", &f)
-		return f, nil
-	case string:
-		var f float64
-		fmt.Sscanf(v, "%f", &f)
-		return f, nil
-	default:
-		return 0, fmt.Errorf("tipe tidak dikenal untuk Kapasitas: %T", raw)
-	}
+	return queryWarehouseCapacity(ctx, r.db, tipe, "FG Sheeter")
 }

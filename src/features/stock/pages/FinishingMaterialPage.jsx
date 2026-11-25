@@ -3,7 +3,7 @@ import StockBarangPage from "./StockBarangPage";
 export default function FinishingMaterialPage() {
   return (
     <StockBarangPage
-      title="Finishing Material"
+      title="Material Kemas"
       tipe="P"
       defaultUnit="unit"
       showTop5={false}

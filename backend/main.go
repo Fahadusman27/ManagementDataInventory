@@ -8,15 +8,17 @@ import (
 
 	"backend/config"
 	"backend/pkg/cache"
-	"backend/repository"
+	"backend/pkg/logger"
 	"backend/routes"
-	"backend/service"
 )
 
 func main() {
 	// 1. Inisialisasi Logger & Konfigurasi
-	config.InitLogger()
-	cfg := config.LoadConfig()
+	logger.InitLogger()
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		log.Fatalf("❌ Konfigurasi tidak valid: %v", err)
+	}
 
 	// 2. Hubungkan ke Database SQL Server
 	db, err := config.InitDB(cfg)
@@ -28,29 +30,24 @@ func main() {
 	// 3. Inisialisasi In-Memory Cache Global
 	sharedCache := cache.NewMemoryCache(5 * time.Minute)
 
-	// 4. Inisialisasi Layer Repository (Data Access)
-	userRepo := repository.NewUserRepository(db)
-	stockRepo := repository.NewStockRepository(db)
-	fgRollRepo := repository.NewFGRollRepository(db)
-	fgSheeterRepo := repository.NewFGSheeterRepository(db)
+	// 4. Wiring Dependency Injection & Routes (DB -> Repository -> Service -> Handler -> Routes)
+	router, dashSvc := routes.SetupRouter(cfg, db, sharedCache)
 
-	// 5. Inisialisasi Layer Service (Business Logic)
-	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
-	stockSvc := service.NewStockService(stockRepo, sharedCache)
-	fgRollSvc := service.NewFGRollService(fgRollRepo, sharedCache)
-	fgSheeterSvc := service.NewFGSheeterService(fgSheeterRepo, sharedCache)
-	dashSvc := service.NewDashboardService(fgRollSvc, fgSheeterSvc, stockSvc, sharedCache)
-
-	// 6. 🔥 Background Cache Warmer: Memanaskan cache secara periodik di background
+	// 5. Background Cache Warmer
 	dashSvc.StartCacheWarmer(5 * time.Minute)
 
-	// 7. Inisialisasi Layer Routes (HTTP Transport)
-	router := routes.InitRouter(cfg, authSvc, stockSvc, fgRollSvc, fgSheeterSvc, dashSvc)
-
-	// 8. Jalankan HTTP Server
+	// 6. Jalankan HTTP Server dengan timeout eksplisit
 	port := ":" + cfg.AppPort
+	srv := &http.Server{
+		Addr:              port,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      200 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 	fmt.Printf("🚀 Server Backend Go berjalan di http://localhost%s (Port %s)\n", port, cfg.AppPort)
-	if err := http.ListenAndServe(port, router); err != nil {
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("Server gagal berjalan: %v", err)
 	}
 }

@@ -10,7 +10,7 @@ import (
 )
 
 type UserRepository interface {
-	FindByCredentials(ctx context.Context, nomorID, password string) (*model.User, error)
+	FindByNomorID(ctx context.Context, nomorID string) (*model.User, error)
 }
 
 type userRepository struct {
@@ -21,21 +21,21 @@ func NewUserRepository(db *sql.DB) UserRepository {
 	return &userRepository{db: db}
 }
 
-func (r *userRepository) FindByCredentials(ctx context.Context, nomorID, password string) (*model.User, error) {
+func (r *userRepository) FindByNomorID(ctx context.Context, nomorID string) (*model.User, error) {
 	query := `
 		SELECT TOP 1
 			RTRIM(LTRIM(NomorID)) AS NomorID,
 			RTRIM(LTRIM(ISNULL(Nama, ''))) AS Nama,
-			RTRIM(LTRIM(ISNULL(KodeDepartemen, ''))) AS KodeDepartemen
+			RTRIM(LTRIM(ISNULL(KodeDepartemen, ''))) AS KodeDepartemen,
+			RTRIM(LTRIM(ISNULL(Password, ''))) AS PasswordHash
 		FROM adi_persons.dbo.karyawan
-		WHERE RTRIM(LTRIM(NomorID)) = @p1 AND RTRIM(LTRIM(Password)) = @p2
+		WHERE RTRIM(LTRIM(NomorID)) = @p1
 	`
 
 	var user model.User
 	err := r.db.QueryRowContext(ctx, query,
 		sql.Named("p1", strings.TrimSpace(nomorID)),
-		sql.Named("p2", strings.TrimSpace(password)),
-	).Scan(&user.NomorID, &user.Nama, &user.KodeDepartemen)
+	).Scan(&user.NomorID, &user.Nama, &user.KodeDepartemen, &user.PasswordHash)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
