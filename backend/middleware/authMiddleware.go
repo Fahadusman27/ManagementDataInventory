@@ -17,7 +17,7 @@ import (
 type contextKey string
 
 const (
-	SessionCookieName     = "adiprima_session"
+	SessionCookieName     = "Management Inventory_session"
 	UserContextKey        = contextKey("user_claims")
 	RawTokenContextKey    = contextKey("raw_token")
 	SessionUserContextKey = contextKey("session_user_data")

@@ -16,7 +16,7 @@ func NewHealthHandler() *HealthHandler {
 func (h *HealthHandler) Root(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, map[string]string{
 		"status":  "online",
-		"message": "Adiprima Inventory Dashboard Backend API is running",
+		"message": "Management Inventory Inventory Dashboard Backend API is running",
 	})
 }
 

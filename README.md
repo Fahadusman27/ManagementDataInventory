@@ -1,4 +1,4 @@
-# 📦 Adiprima - One: Warehouse & Inventory Dashboard System
+# 📦 Management Inventory - One: Warehouse & Inventory Dashboard System
 > **Dashboard Management Inventory — Executive & Operational Real-Time Inventory Analytics**
 
 ---
@@ -25,7 +25,7 @@
 
 ## 🏢 Tentang Proyek
 
-**Adiprima - One** adalah platform dashboard dan analitik inventaris pergudangan modern yang dikembangkan khusus untuk **Dashboard Management Inventory**. Platform ini menyediakan visibilitas menyeluruh (*end-to-end visibility*) terhadap arus pergerakan barang, posisi stok *real-time*, rekap mutasi harian, hingga analisis komparasi gramatur dan ukuran untuk berbagai kategori produk kertas dan bahan manufaktur.
+**Management Inventory - One** adalah platform dashboard dan analitik inventaris pergudangan modern yang dikembangkan khusus untuk **Dashboard Management Inventory**. Platform ini menyediakan visibilitas menyeluruh (*end-to-end visibility*) terhadap arus pergerakan barang, posisi stok *real-time*, rekap mutasi harian, hingga analisis komparasi gramatur dan ukuran untuk berbagai kategori produk kertas dan bahan manufaktur.
 
 Sistem ini memadukan **Frontend berbasis React 19 + Vite** dengan antarmuka dinamis berkecepatan tinggi, serta **Backend berbasis Go (Golang) + Microsoft SQL Server** yang dilengkapi dengan mekanisme *In-Memory Caching* dan *Background Cache Pre-Warmer* untuk memastikan *response time* data di bawah 10 milidetik.
 
@@ -71,7 +71,7 @@ Topik ini ditujukan bagi pengembang (*developer*), arsitek perangkat lunak, maup
 
 ### 1. 💡 Mental Model & Filosofi Arsitektur
 
-Proyek **Adiprima - One** dirancang dengan prinsip **kemitraan simbiotik** antara antarmuka visual dinamis dan mesin komputasi analitik berkinerja tinggi:
+Proyek **Management Inventory - One** dirancang dengan prinsip **kemitraan simbiotik** antara antarmuka visual dinamis dan mesin komputasi analitik berkinerja tinggi:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -467,7 +467,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 
 #### `public/favicon.svg`
 - **Isi**: Ikon vektor grafis berformat SVG.
-- **Fungsi**: Ikon tab browser yang merepresentasikan identitas brand Adiprima.
+- **Fungsi**: Ikon tab browser yang merepresentasikan identitas brand Management Inventory.
 
 #### `public/.htaccess`
 - **Isi**: Konfigurasi rewrite rules server web Apache untuk mendukung Single Page Application (SPA).
@@ -630,7 +630,7 @@ Semua endpoint API disajikan melalui port `:8080` (di-proxy oleh Vite melalui `/
 ### Prasyarat Sistem
 - **Node.js**: Versi 18.x atau lebih baru
 - **Go**: Versi 1.21 atau lebih baru
-- **Microsoft SQL Server**: Berisi database operasional Adiprima
+- **Microsoft SQL Server**: Berisi database operasional Management Inventory
 
 ---
 
