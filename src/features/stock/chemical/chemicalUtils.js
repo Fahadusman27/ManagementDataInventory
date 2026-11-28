@@ -67,45 +67,21 @@ export function getExpiredStatusColor(status) {
 }
 
 /**
- * Grouping Lokasi Chemical:
- * CASE WHEN NmLokasi in ('SP 2', 'SP 3') THEN 'SP'
- *      WHEN NmLokasi = 'POWER PLAN' THEN 'PP'
- *      WHEN NmLokasi in ('SWT','WT LAMELA','CLARIFIER WTP', 'WWT2') THEN 'UTI'
- *      WHEN LEFT_TEXT(NmLokasi, 1) = 'A' THEN 'WRH - A'
- *      WHEN LEFT_TEXT(NmLokasi, 1) = 'B' THEN 'WRH - B'
- *      ELSE NmLokasi END
+ * Grouping Lokasi Bahan Penunjang (Mode Standalone)
  */
 export function getChemicalLocationGroup(nmLokasi) {
   if (!nmLokasi || nmLokasi === "–" || nmLokasi === "-") return "Lainnya";
   const raw = String(nmLokasi).trim();
   if (!raw) return "Lainnya";
-  const upper = raw.toUpperCase();
-
-  if (upper === "SP 2" || upper === "SP 3") {
-    return "SP";
-  }
-  if (upper === "POWER PLAN" || upper === "POWER PLANT") {
-    return "PP";
-  }
-  if (["SWT", "WT LAMELA", "CLARIFIER WTP", "WWT2"].includes(upper)) {
-    return "UTI";
-  }
-  if (upper.startsWith("A")) {
-    return "WRH - A";
-  }
-  if (upper.startsWith("B")) {
-    return "WRH - B";
-  }
   return raw;
 }
 
 export const CHEMICAL_LOCATION_COLORS = {
-  "WRH - A": "#0284C7",
-  "WRH - B": "#0D9488",
-  "UTI": "#F59E0B",
-  "PP": "#8B5CF6",
-  "SP": "#EC4899",
-  "Lainnya": "#94A3B8",
+  "Zona Gudang A1": "#0284C7",
+  "Zona Gudang B1": "#0D9488",
+  "Unit Utilitas": "#F59E0B",
+  "Area Proses 1": "#8B5CF6",
+  Lainnya: "#94A3B8",
 };
 
 export function getChemicalLocationColor(groupName) {

@@ -1,4 +1,4 @@
-import { apiUrl, authFetch } from "../../../config/api";
+import { getMockStockResponse } from "../../../data/mockInventoryData";
 
 export function toIsoDate(v) {
   if (v == null || v === "") return "";
@@ -44,36 +44,19 @@ export const clientCache = new Map();
 
 export async function fetchStockBarang({ startDate, endDate, tipe, signal, force = false }) {
   const cacheKey = `${startDate}_${endDate}_${tipe}`;
-  if (!force && clientCache.has(cacheKey)) {
+  if (force) {
+    clientCache.clear();
+  } else if (clientCache.has(cacheKey)) {
     return clientCache.get(cacheKey);
   }
 
-  if (force) {
-    // Bersihkan cache backend jika user klik refresh manual
-    await authFetch("/api/v1/cache/clear", { method: "POST" }).catch(() => { });
+  if (signal?.aborted) {
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    throw abortErr;
   }
 
-  const params = new URLSearchParams({
-    startDate,
-    endDate,
-    ...(force ? { refresh: "true" } : {}),
-  });
-
-  const res = await authFetch(`/api/v1/stock/${tipe}?${params}`, { signal });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || err.error || `HTTP ${res.status}`);
-  }
-
-  const json = await res.json();
-  const result = {
-    data: Array.isArray(json.data) ? json.data : [],
-    overOneYearAlerts: Array.isArray(json.overOneYearAlerts) ? json.overOneYearAlerts : [],
-    columns: Array.isArray(json.columns) ? json.columns : [],
-    categoryName: json.categoryName || "",
-    warehouseUtil: json.warehouseUtil || null,
-  };
-
+  const result = getMockStockResponse({ tipe, startDate, endDate });
   clientCache.set(cacheKey, result);
   return result;
 }

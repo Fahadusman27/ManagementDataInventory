@@ -6,7 +6,7 @@ import { fmtChartDate, getDatesInRange, getGroupingSubtitle } from "../../../sha
 import { useDateRange, useScopedRangesData } from "../../../shared/context/DateRangeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
-import { apiUrl, authFetch } from "../../../config/api";
+import { getMockFGRollResponse } from "../../../data/mockInventoryData";
 
 // ── Helpers ────────────────────────────────────────────────
 const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
@@ -266,48 +266,24 @@ function agingBucketLabel(row, refIso) {
 // ── Client-side In-Memory Cache ─────────────────────────────
 const clientCache = new Map();
 
-// ── Fetch ──────────────────────────────────────────────────
+// ── Fetch (Data Dummy Lokal) ────────────────────────────────
 async function fetchFGRoll({ startDate, endDate, signal, force = false }) {
   const cacheKey = `${startDate}_${endDate}`;
-  if (!force && clientCache.has(cacheKey)) {
+  if (force) {
+    clientCache.clear();
+  } else if (clientCache.has(cacheKey)) {
     return clientCache.get(cacheKey);
   }
 
-  if (force) {
-    // Jika user klik tombol refresh manual, bersihkan cache backend juga
-    await authFetch("/api/v1/cache/clear", { method: "POST" }).catch(() => {});
+  if (signal?.aborted) {
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    throw abortErr;
   }
 
-  const params = new URLSearchParams({
-    dari_tanggal: startDate,
-    sampai_tanggal: endDate,
-  });
-
-  try {
-    const res = await authFetch(`/api/v1/fg-roll?${params}`, { signal });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      let errMsg = `HTTP ${res.status}`;
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson.message || errJson.error || errMsg;
-      } catch {}
-      throw new Error(errMsg);
-    }
-    const json = await res.json();
-    const data = Array.isArray(json.data) ? json.data : [];
-    const warehouseUtil = json.warehouseUtil || null;
-    const result = { data, warehouseUtil };
-    clientCache.set(cacheKey, result);
-    return result;
-  } catch (err) {
-    if (signal?.aborted || err.name === "AbortError") {
-      const abortErr = new Error("Aborted");
-      abortErr.name = "AbortError";
-      throw abortErr;
-    }
-    throw err;
-  }
+  const result = getMockFGRollResponse({ startDate, endDate });
+  clientCache.set(cacheKey, result);
+  return result;
 }
 
 // ── Multi Select Dropdown ──────────────────────────────────

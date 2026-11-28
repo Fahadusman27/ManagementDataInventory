@@ -1,22 +1,74 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { authFetch, TOKEN_STORAGE_KEY } from "../../config/api";
+import { loginUser } from "../../features/auth/services/authService";
 
 const AuthContext = createContext(null);
 
+export const SESSION_COOKIE_NAME = "inventory_session";
 export const STORAGE_KEY = "inventory_user_session";
 export const LAST_ACTIVITY_KEY = "inventory_last_activity";
 
-// Durasi sesi tanpa aktivitas: 30 menit (30 * 60 * 1000 = 1.800.000 ms)
+// Durasi sesi tanpa aktivitas: 30 menit
 export const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
-// Throttle penyimpanan timestamp aktivitas ke localStorage (setiap 30 detik)
 const THROTTLE_INTERVAL_MS = 30 * 1000;
-// Interval pengecekan keaktifan sesi (setiap 15 detik)
 const CHECK_INTERVAL_MS = 15 * 1000;
 
-function clearLegacyLocalAuthStorage() {
+function encodeCookiePayload(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  bytes.forEach((b) => {
+    bin += String.fromCharCode(b);
+  });
+  return btoa(bin);
+}
+
+function decodeCookiePayload(encoded) {
+  try {
+    const bin = atob(encoded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCookie(user) {
+  if (typeof document === "undefined") return;
+  const encoded = encodeCookiePayload({ data: user, createdAt: Date.now() });
+  document.cookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(encoded)}; path=/; max-age=86400; SameSite=Lax`;
+}
+
+function readSessionCookie() {
+  if (typeof document === "undefined") return null;
+  const pairs = document.cookie ? document.cookie.split("; ") : [];
+  for (const pair of pairs) {
+    const eqIdx = pair.indexOf("=");
+    if (eqIdx === -1) continue;
+    const name = pair.slice(0, eqIdx).trim();
+    if (name === SESSION_COOKIE_NAME) {
+      const rawVal = decodeURIComponent(pair.slice(eqIdx + 1));
+      const parsed = decodeCookiePayload(rawVal);
+      if (parsed?.data?.nomorID) {
+        return parsed.data;
+      }
+    }
+  }
+  return null;
+}
+
+function clearSessionCookie() {
+  if (typeof document === "undefined") return;
+  document.cookie = `${SESSION_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`;
+}
+
+function clearLegacyLocalStorage() {
   try {
     localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem("inventory_auth_token");
   } catch {
     // ignore
   }
@@ -24,99 +76,33 @@ function clearLegacyLocalAuthStorage() {
 
 export function AuthProvider({ children }) {
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState("");
-  // Data profil user disimpan hanya di memori React (bukan localStorage); token & data disimpan di HttpOnly encrypted cookie
-  const [user, setUser] = useState(null);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [user, setUser] = useState(() => {
+    try {
+      const lastActive = localStorage.getItem(LAST_ACTIVITY_KEY);
+      if (lastActive) {
+        const diff = Date.now() - parseInt(lastActive, 10);
+        if (diff >= INACTIVITY_TIMEOUT_MS) {
+          clearSessionCookie();
+          localStorage.removeItem(LAST_ACTIVITY_KEY);
+          clearLegacyLocalStorage();
+          return null;
+        }
+      }
+      return readSessionCookie();
+    } catch {
+      return readSessionCookie();
+    }
+  });
+  const [isCheckingSession] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(false);
 
   const lastActivityRef = useRef(Date.now());
   const lastSavedRef = useRef(Date.now());
 
-  const fetchSessionProfile = useCallback(async () => {
-    const res = await authFetch("/api/v1/auth/me", {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      skipUnauthorizedEvent: true,
-    });
-    if (!res.ok) {
-      return null;
-    }
-    const payload = await res.json().catch(() => null);
-    if (payload?.status === "success" && payload?.data?.nomorID) {
-      return payload.data;
-    }
-    return null;
-  }, []);
-
-  // Pulihkan sesi dari HttpOnly encrypted cookie saat pertama kali aplikasi dibuka
-  useEffect(() => {
-    let cancelled = false;
-    clearLegacyLocalAuthStorage();
-
-    (async () => {
-      try {
-        const lastActive = localStorage.getItem(LAST_ACTIVITY_KEY);
-        if (lastActive) {
-          const diff = Date.now() - parseInt(lastActive, 10);
-          if (diff >= INACTIVITY_TIMEOUT_MS) {
-            localStorage.removeItem(LAST_ACTIVITY_KEY);
-            await authFetch("/api/v1/auth/logout", {
-              method: "POST",
-              skipUnauthorizedEvent: true,
-            }).catch(() => {});
-            if (!cancelled) {
-              setUser(null);
-              setIsCheckingSession(false);
-            }
-            return;
-          }
-        }
-
-        const profile = await fetchSessionProfile();
-        if (!cancelled) {
-          if (profile) {
-            const now = Date.now();
-            lastActivityRef.current = now;
-            lastSavedRef.current = now;
-            try {
-              localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
-            } catch {
-              // ignore
-            }
-          }
-          setUser(profile);
-        }
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsCheckingSession(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchSessionProfile]);
-
-  /**
-   * Fungsi Logout
-   * Mencabut token & menghapus HttpOnly encrypted cookie di server, lalu membersihkan state lokal.
-   */
-  const logout = useCallback((reasonMsg = "", skipServerRevoke = false) => {
-    if (!skipServerRevoke) {
-      authFetch("/api/v1/auth/logout", {
-        method: "POST",
-        keepalive: true,
-        skipUnauthorizedEvent: true,
-      }).catch(() => {});
-    }
-
+  const logout = useCallback((reasonMsg = "") => {
+    clearSessionCookie();
+    clearLegacyLocalStorage();
     setUser(null);
-    clearLegacyLocalAuthStorage();
     try {
       localStorage.removeItem(LAST_ACTIVITY_KEY);
     } catch {
@@ -133,9 +119,6 @@ export function AuthProvider({ children }) {
     setSessionExpiredMessage("");
   }, []);
 
-  /**
-   * Memperbarui timestamp aktivitas terakhir
-   */
   const updateActivity = useCallback(() => {
     const now = Date.now();
     lastActivityRef.current = now;
@@ -150,9 +133,6 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  /**
-   * Listener aktivitas user & timer auto-logout 30 menit jika tidak ada aktivitas
-   */
   useEffect(() => {
     if (!user) return;
 
@@ -186,9 +166,7 @@ export function AuthProvider({ children }) {
     };
 
     const events = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "click", "wheel"];
-    const handleUserActivity = () => {
-      updateActivity();
-    };
+    const handleUserActivity = () => updateActivity();
 
     events.forEach((evt) => {
       window.addEventListener(evt, handleUserActivity, { passive: true });
@@ -203,9 +181,7 @@ export function AuthProvider({ children }) {
       }
     };
 
-    const handleFocus = () => {
-      checkTimeout();
-    };
+    const handleFocus = () => checkTimeout();
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("focus", handleFocus);
@@ -217,15 +193,11 @@ export function AuthProvider({ children }) {
           lastActivityRef.current = val;
         }
       } else if (e.key === LAST_ACTIVITY_KEY && !e.newValue) {
+        clearSessionCookie();
         setUser(null);
       }
     };
     window.addEventListener("storage", handleStorageChange);
-
-    const handleUnauthorized = () => {
-      logout("Sesi otentikasi telah berakhir. Silakan login kembali.", true);
-    };
-    window.addEventListener("app:unauthorized", handleUnauthorized);
 
     const intervalId = setInterval(checkTimeout, CHECK_INTERVAL_MS);
 
@@ -236,72 +208,31 @@ export function AuthProvider({ children }) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("app:unauthorized", handleUnauthorized);
       clearInterval(intervalId);
     };
   }, [user, updateActivity, logout]);
 
   /**
-   * Fungsi Login:
-   * Response login hanya mengembalikan status & message (terenkripsi), sedangkan data & token masuk ke HttpOnly encrypted cookie.
-   * Profil user kemudian dimuat ke state memori lewat GET /api/v1/auth/me.
+   * Login Lokal (Standalone / Dummy Data tanpa koneksi backend)
    */
   const login = async ({ nomorID, password }) => {
     setIsLoadingAuth(true);
     try {
-      const response = await authFetch("/api/v1/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        skipUnauthorizedEvent: true,
-        body: JSON.stringify({
-          nomorID: nomorID ? nomorID.trim() : "",
-          password: password || "",
-        }),
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        const errorMsg =
-          result?.message ||
-          (response.status === 401
-            ? "Nomor ID atau Password salah."
-            : response.status === 403
-            ? "Akses ditolak: Akun Anda tidak memiliki otorisasi untuk mengakses dashboard ini."
-            : "Gagal melakukan autentikasi server.");
-        throw new Error(errorMsg);
+      const result = await loginUser(nomorID, password);
+      const profile = result.data;
+      writeSessionCookie(profile);
+      clearLegacyLocalStorage();
+      const now = Date.now();
+      try {
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+      } catch {
+        // ignore
       }
-
-      if (result?.status === "success") {
-        const profile = await fetchSessionProfile();
-        if (!profile) {
-          throw new Error("Cookie sesi tidak terdeteksi atau gagal memuat profil pengguna.");
-        }
-        const now = Date.now();
-        try {
-          clearLegacyLocalAuthStorage();
-          localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
-        } catch {
-          // ignore
-        }
-        lastActivityRef.current = now;
-        lastSavedRef.current = now;
-        setSessionExpiredMessage("");
-        setUser(profile);
-        return profile;
-      }
-
-      throw new Error(result?.message || "Format respon login tidak valid.");
-    } catch (err) {
-      if (err.name === "TypeError" && err.message?.includes("fetch")) {
-        throw new Error(
-          "Tidak dapat terhubung ke server backend Go. Pastikan server backend sedang berjalan dan dapat diakses."
-        );
-      }
-      throw err;
+      lastActivityRef.current = now;
+      lastSavedRef.current = now;
+      setSessionExpiredMessage("");
+      setUser(profile);
+      return profile;
     } finally {
       setIsLoadingAuth(false);
     }

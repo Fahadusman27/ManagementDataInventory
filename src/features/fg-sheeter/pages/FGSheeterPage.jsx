@@ -6,7 +6,7 @@ import { fmtChartDate, getDatesInRange, getGroupingSubtitle } from "../../../sha
 import { useDateRange, useScopedRangesData } from "../../../shared/context/DateRangeContext";
 import { useTheme } from "../../../shared/context/ThemeContext";
 import { RefreshCw, Filter, ChevronDown, RotateCcw } from "lucide-react";
-import { apiUrl, authFetch } from "../../../config/api";
+import { getMockFGSheeterResponse } from "../../../data/mockInventoryData";
 
 // ── Helpers ────────────────────────────────────────────────
 const MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
@@ -139,29 +139,19 @@ const clientCache = new Map();
 // ── Fetch ──────────────────────────────────────────────────
 async function fetchFGSheeter({ startDate, endDate, signal, force = false }) {
   const cacheKey = `${startDate}_${endDate}`;
-  if (!force && clientCache.has(cacheKey)) {
+  if (force) {
+    clientCache.clear();
+  } else if (clientCache.has(cacheKey)) {
     return clientCache.get(cacheKey);
   }
 
-  if (force) {
-    // Jika user klik tombol refresh manual, bersihkan cache backend juga
-    await authFetch("/api/v1/cache/clear", { method: "POST" }).catch(() => {});
+  if (signal?.aborted) {
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    throw abortErr;
   }
 
-  const params = new URLSearchParams({
-    dari_tanggal: startDate,
-    sampai_tanggal: endDate,
-  });
-
-  const res = await authFetch(`/api/v1/fg-sheeter?${params}`, { signal });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || err.error || `HTTP ${res.status}`);
-  }
-  const json = await res.json();
-  const data = Array.isArray(json.data) ? json.data : [];
-  const warehouseUtil = json.warehouseUtil || null;
-  const result = { data, warehouseUtil };
+  const result = getMockFGSheeterResponse({ startDate, endDate });
   clientCache.set(cacheKey, result);
   return result;
 }

@@ -1,111 +1,67 @@
 /**
- * Configuration Master Data Grouping / Kategori Standard Perusahaan
+ * Configuration Master Data Grouping / Kategori Standar
  *
  * Digunakan untuk standarisasi filtering dan grouping pada modul inventory:
- * - Raw Material (Bahan Baku - Tipe B)
- * - Chemical (Bahan Kimia - Tipe K)
- * - Fuel (Bahan Bakar - Tipe R)
- * - Finishing Material (Tipe P)
+ * - Bahan Baku (Tipe B)
+ * - Bahan Penunjang (Tipe K)
+ * - Energi & BBM (Tipe R)
+ * - Material Kemas (Tipe P)
  */
 
-/** @type {readonly string[]} Master Kategori Raw Material (23 item) */
+/** @type {readonly string[]} Master Kategori Bahan Baku */
 export const RAW_MATERIAL_GROUPS = [
-  "BCTMP HARDWOOD",
-  "BCTMP SOFTWOOD",
-  "Box Lokal",
-  "Box Sortir",
-  "DSOCC",
-  "DSOCC SORTIR",
-  "DSOCC WASTE",
-  "Duplex Lokal",
-  "MIXED",
-  "NDLKCA",
-  "OCC",
-  "OINP",
-  "OMG",
-  "OMG Lokal",
-  "ONP",
-  "ONP Lokal",
-  "ONP Lokal A",
-  "ONP Sortir",
-  "Pulp LBKP",
-  "SOP Lokal",
-  "SWL",
-  "SWL Lokal A",
-  "SWL Lokal B",
+  "Bahan Serat A",
+  "Bahan Serat B",
+  "Material Daur Ulang A",
+  "Material Daur Ulang B",
+  "Komponen Dasar A",
+  "Komponen Dasar B",
+  "Bahan Baku Primer",
+  "Resin Industri",
 ];
 
-/** @type {readonly string[]} Master Kategori Chemical (32 item) */
+/** @type {readonly string[]} Master Kategori Bahan Penunjang */
 export const CHEMICAL_GROUPS = [
-  "ADITIVE BRIGTNESS",
-  "ADITIVE FILLER",
-  "ANTI SCALE",
-  "BIOCIDE",
-  "BLEACHING",
-  "BOIL OUT",
-  "CANVAS CLEANING",
-  "CATO",
-  "CHELATING AGENT",
-  "CHEMICAL P",
-  "CHLOTING CLEANING",
-  "CLEANING",
-  "CS 2011 H",
-  "DAF CHEMICAL",
-  "DEFOAMER",
-  "DEINKING AGENT",
-  "DRYER CONDITIONING",
-  "DYES",
-  "EKSTERNAL SIZING",
-  "EKSTERNAL SIZING (PRINTABILITY)",
-  "ENZIM ANTISTICKIES",
-  "ENZIM PULPING",
-  "FELT CLEANING",
-  "FLOKULAN DAF",
-  "FLOKULAN WWT",
-  "GENERAL",
-  "INTERNAL SIZING",
-  "KOAGULAN DAF",
-  "PULPING CHEM",
-  "RETENTION",
-  "SIZE PRESS",
-  "WIRE CONDITIONING",
+  "Aditif Proses",
+  "Aditif Pelapis",
+  "Agen Pembersih",
+  "Agen Pemisah",
+  "Penstabil pH",
+  "Koagulan Utama",
+  "Flokulan Sistem",
+  "Pelarut Teknis",
+  "Katalis Reaksi",
+  "Penguat Struktur",
 ];
 
-/** @type {readonly string[]} Master Kategori Fuel (3 item) */
+/** @type {readonly string[]} Master Kategori Energi & BBM */
 export const FUEL_GROUPS = [
-  "Arang",
-  "Baru Bara",
-  "Solar",
+  "Bahan Bakar Cair",
+  "Bahan Bakar Padat",
+  "Energi Cadangan",
 ];
 
-/** @type {readonly string[]} Master Kategori Finishing Material (19 item) */
+/** @type {readonly string[]} Master Kategori Material Kemas */
 export const FINISHING_MATERIAL_GROUPS = [
-  "Clem Tali Strapping",
-  "Isolasi",
-  "Kraft Linier",
-  "Kraft Samping",
-  "Label",
+  "Klem Pengikat",
+  "Isolasi Kemas",
+  "Pelindung Tepi",
+  "Label Identitas",
   "Label Barcode",
-  "Layer",
-  "Lem Kertas",
-  "Opp Tape",
-  "Palet Kayu uk. 94 x 140 cm",
-  "Pallet",
-  "Paper Core",
-  "Penanda Roll",
-  "Stempel",
-  "Sticker Label",
-  "Stretch Film",
-  "Sumbat Core",
-  "Tali Ratchet",
-  "Tali Strapping",
+  "Lembaran Pelapis",
+  "Perekat Kemasan",
+  "Palet Kayu",
+  "Palet Standar",
+  "Inti Gulungan",
+  "Plastik Wrapping",
+  "Tali Pengikat",
 ];
 
 /**
  * Mapping dari Tipe/Halaman ke daftar Master Kategori yang sesuai.
  */
 export const GROUPING_MAP = {
-  // Berdasarkan kode tipe database
+  // Berdasarkan kode tipe
   B: RAW_MATERIAL_GROUPS,
   K: CHEMICAL_GROUPS,
   R: FUEL_GROUPS,
@@ -159,12 +115,11 @@ export function getMasterGroups(pageOrTipe, fallback = []) {
  * Memeriksa apakah suatu item cocok dengan filter grouping yang dipilih.
  * Tahan terhadap perbedaan huruf besar/kecil (case-insensitive) dan spasi berlebih.
  *
- * @param {string | null | undefined} itemGroup - Nilai group pada data item
- * @param {string | string[] | null | undefined} selectedGroup - Grup yang dipilih ("ALL", string tunggal, atau array)
+ * @param {string | null | undefined} itemGroup
+ * @param {string | string[] | null | undefined} selectedGroup
  * @returns {boolean}
  */
 export function matchGroup(itemGroup, selectedGroup) {
-  // Jika tidak ada filter yang dipilih atau memilih "ALL" / "Semua Kategori"
   if (
     !selectedGroup ||
     selectedGroup === "ALL" ||
@@ -176,7 +131,6 @@ export function matchGroup(itemGroup, selectedGroup) {
 
   const cleanItem = normalizeStr(itemGroup);
 
-  // Jika selectedGroup berupa array (multi-select)
   if (Array.isArray(selectedGroup)) {
     return selectedGroup.some((g) => {
       if (g === "ALL" || !g) return true;
@@ -184,6 +138,5 @@ export function matchGroup(itemGroup, selectedGroup) {
     });
   }
 
-  // Single select string
   return cleanItem === normalizeStr(selectedGroup);
 }

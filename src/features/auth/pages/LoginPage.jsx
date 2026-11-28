@@ -280,7 +280,7 @@ export default function LoginPage({
             {systemName}
           </p>
           <p className="text-[10px] text-gray-400 mt-1">
-            Akses resmi hanya untuk personil pergudangan & otorisasi internal.
+            Mode Demo Standalone · Masukkan Nomor ID (min. 2 karakter) & Password (min. 3 karakter) bebas untuk masuk.
           </p>
         </div>
       </div>

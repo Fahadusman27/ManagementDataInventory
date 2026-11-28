@@ -1,28 +1,38 @@
-import { authFetch } from "../../../config/api";
-
 /**
- * Auth Service
- * Menangani panggilan login ke endpoint Go backend (HttpOnly encrypted cookie + encrypted JSON response)
+ * Auth Service (Mode Dummy Frontend Standalone)
+ * Menangani autentikasi lokal tanpa koneksi ke server backend.
  */
 
+const DEMO_USERS = {
+  "DEMO-01": { nama: "Andi Pratama", kodeDepartemen: "Inventory" },
+  "1001": { nama: "Budi Santoso", kodeDepartemen: "Warehouse" },
+  "ADMIN": { nama: "Rina Kusuma", kodeDepartemen: "Operasional" },
+};
+
 export async function loginUser(nomorID, password) {
-  const response = await authFetch("/api/v1/auth/login", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    skipUnauthorizedEvent: true,
-    body: JSON.stringify({
-      nomorID: String(nomorID).trim(),
-      password: String(password).trim(),
-    }),
-  });
+  const cleanId = String(nomorID || "").trim();
+  const cleanPass = String(password || "").trim();
 
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.message || "Gagal melakukan login.");
+  if (!cleanId || !cleanPass) {
+    throw new Error("Nomor ID dan Password wajib diisi.");
+  }
+  if (cleanId.length < 2) {
+    throw new Error("Nomor ID minimal 2 karakter.");
+  }
+  if (cleanPass.length < 3) {
+    throw new Error("Password minimal 3 karakter.");
   }
 
-  return data;
+  const preset = DEMO_USERS[cleanId.toUpperCase()];
+  const user = {
+    nomorID: cleanId,
+    nama: preset?.nama || `Operator ${cleanId}`,
+    kodeDepartemen: preset?.kodeDepartemen || "Inventory",
+  };
+
+  return {
+    status: "success",
+    message: `Login berhasil! Selamat datang, ${user.nama}`,
+    data: user,
+  };
 }
