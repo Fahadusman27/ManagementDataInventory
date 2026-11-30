@@ -11,6 +11,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../../../shared/context/AuthContext";
+import BrandLogo from "../../../shared/components/BrandLogo";
 
 /**
  * Modern Retail & Warehouse Inventory Login Page
@@ -117,16 +118,8 @@ export default function LoginPage({
 
         {/* ── Title Header ── */}
         <div className="flex flex-col items-center mb-6 sm:mb-7 text-center">
-          {/* Logo Tanpa Background Warna */}
-          <div className="w-12 h-12 p-0.5 flex items-center justify-center mb-3 bg-transparent">
-            <img
-              src={`${import.meta.env.BASE_URL}logos.webp`}
-              alt="Dashboard Management Inventory"
-              width="48"
-              height="48"
-              className="w-full h-full object-contain rounded-xl"
-              onError={(e) => { e.currentTarget.style.display = "none"; }}
-            />
+          <div className="mb-3">
+            <BrandLogo size="lg" className="shadow-lg ring-white/25" />
           </div>
 
           {/* Title Header */}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import BrandLogo from "./BrandLogo";
 import {
   ScrollText,
   Layers,
@@ -95,30 +96,10 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggle })
                 aria-label="Buka Sidebar"
                 className="flex items-center justify-center w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
               >
-                <img
-                  src={`${import.meta.env.BASE_URL}logos.webp`}
-                  alt="Dashboard Management Inventory"
-                  width="32"
-                  height="32"
-                  className="w-7 h-7 object-contain rounded-xl"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
+                <BrandLogo size="sm" />
               </button>
             ) : (
-              <div className="flex items-center justify-center flex-shrink-0 bg-transparent w-8 h-8">
-                <img
-                  src={`${import.meta.env.BASE_URL}logos.webp`}
-                  alt="Dashboard Management Inventory"
-                  width="32"
-                  height="32"
-                  className="w-8 h-8 object-contain rounded-xl"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
-              </div>
+              <BrandLogo size="md" />
             )}
 
             {isExpanded && (

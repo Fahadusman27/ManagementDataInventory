@@ -15,7 +15,7 @@ export default function LazyImage({
   height,
   className = "",
   aspectRatio = "aspect-video",
-  fallbackSrc = `${import.meta.env.BASE_URL}logos.webp`,
+  fallbackSrc = `${import.meta.env.BASE_URL}logo.webp`,
   ...props
 }) {
   const [isLoaded, setIsLoaded] = useState(false);

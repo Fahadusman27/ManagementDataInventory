@@ -327,7 +327,7 @@ dashboard/
 ├── public/
 │   ├── .htaccess
 │   ├── favicon.svg
-│   └── logos.webp
+│   └── logo.webp
 ├── backend/
 │   ├── .env.example
 │   ├── go.mod
@@ -461,7 +461,7 @@ Berikut adalah penjelasan menyeluruh tentang isi dan fungsi dari setiap file yan
 
 ### 2. Direktori Public
 
-#### `public/logos.webp`
+#### `public/logo.webp`
 - **Isi**: File gambar logo resmi Dashboard Management Inventory.
 - **Fungsi**: Ditampilkan pada header sidebar, kartu login, dan header mode presentasi sebagai identitas resmi perusahaan.
 
