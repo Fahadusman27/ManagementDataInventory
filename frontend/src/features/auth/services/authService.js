@@ -9,19 +9,8 @@ const DEMO_USERS = {
   "ADMIN": { nama: "Rina Kusuma", kodeDepartemen: "Operasional" },
 };
 
-export async function loginUser(nomorID, password) {
-  const cleanId = String(nomorID || "").trim();
-  const cleanPass = String(password || "").trim();
-
-  if (!cleanId || !cleanPass) {
-    throw new Error("Nomor ID dan Password wajib diisi.");
-  }
-  if (cleanId.length < 2) {
-    throw new Error("Nomor ID minimal 2 karakter.");
-  }
-  if (cleanPass.length < 3) {
-    throw new Error("Password minimal 3 karakter.");
-  }
+export async function loginUser(nomorID, _password) {
+  const cleanId = String(nomorID || "").trim() || "DEMO-01";
 
   const preset = DEMO_USERS[cleanId.toUpperCase()];
   const user = {

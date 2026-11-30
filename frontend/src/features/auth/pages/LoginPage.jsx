@@ -49,18 +49,6 @@ export default function LoginPage({
     setErrorMessage("");
     setSuccessMessage("");
 
-    // Validasi Nomor ID
-    if (!nomorID.trim()) {
-      setErrorMessage("Nomor ID wajib diisi.");
-      return;
-    }
-
-    // Validasi Password
-    if (!password) {
-      setErrorMessage("Password wajib diisi.");
-      return;
-    }
-
     setIsLoading(true);
 
     try {
@@ -197,7 +185,7 @@ export default function LoginPage({
                     auth?.clearSessionExpiredMessage?.();
                   }
                 }}
-                placeholder="Masukkan Nomor ID"
+                placeholder="Masukkan Nomor ID (Opsional)"
                 disabled={isLoading}
                 className="w-full bg-white text-gray-900 placeholder:text-gray-500 font-medium pl-12 pr-4 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
               />
@@ -228,7 +216,7 @@ export default function LoginPage({
                     auth?.clearSessionExpiredMessage?.();
                   }
                 }}
-                placeholder="Masukkan Password"
+                placeholder="Masukkan Password (Opsional)"
                 disabled={isLoading}
                 className="w-full bg-white text-gray-900 placeholder:text-gray-500 font-medium pl-12 pr-12 py-3 sm:py-3.5 text-sm rounded-full shadow-inner transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/80 focus:shadow-md disabled:bg-gray-100 disabled:cursor-not-allowed"
               />
@@ -280,7 +268,7 @@ export default function LoginPage({
             {systemName}
           </p>
           <p className="text-[10px] text-gray-400 mt-1">
-            Mode Demo Standalone · Masukkan Nomor ID (min. 2 karakter) & Password (min. 3 karakter) bebas untuk masuk.
+            Mode Demo Standalone · Input akun hanya formalitas, langsung klik LOGIN untuk masuk.
           </p>
         </div>
       </div>
